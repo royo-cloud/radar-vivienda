@@ -1,0 +1,236 @@
+/* La cabecera es un toldo verde, el de media España. Todo lo demás se mantiene callado. */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #151917);
+  --ink: light-dark(#17201c, #edf1ee);
+  --sub: light-dark(#56625c, #a4b0aa);
+  --line: light-dark(#d9dfdb, #333c37);
+  --soft: light-dark(#f2f5f3, #1e2522);
+  --toldo: light-dark(#0c5a42, #0d4a37);
+  --toldo-franja: light-dark(#0f664b, #105541);
+  --acento: light-dark(#0c5a42, #6fd0ab);
+  --aviso: light-dark(#fdeccb, #4a3710);
+  --peligro: light-dark(#a4262c, #f08a8a);
+
+  /* Diferencia con el valor: azul por debajo, rojo por encima, gris en su sitio */
+  --b2: light-dark(#1757ac, #6aabf1);
+  --b1: light-dark(#6aabf1, #2370cd);
+  --n0: light-dark(#8d9691, #8f9a94);
+  --r1: light-dark(#f08a8a, #b84445);
+  --r2: light-dark(#c22a2c, #f07b7c);
+
+  /* Series de los gráficos */
+  --s1: light-dark(#257de0, #338ced);
+  --s2: light-dark(#f47230, #e76624);
+  --s3: light-dark(#0b7a55, #2fa57c);
+
+  --calle: light-dark(#cfd6d2, #3a4540);
+  --barrio: light-dark(#eef3f0, #1b2420);
+
+  --titulos: "Familjen Grotesk", "Hanken Grotesk", system-ui, sans-serif;
+  --texto: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--texto);
+  overflow-x: clip;
+}
+h1, h2, h3 { font-family: var(--titulos); font-weight: 700; line-height: 1.12; margin: 0; text-wrap: balance; }
+h2 { font-size: clamp(24px, 3vw, 32px); }
+h3 { font-size: 20px; margin-top: 30px; }
+p { margin: 0.5em 0; max-width: 70ch; }
+a { color: var(--acento); }
+small { font-size: 14px; font-weight: 400; color: var(--sub); }
+code { overflow-wrap: anywhere; }
+ul { padding-left: 1.2em; }
+li { margin: 0.35em 0; max-width: 72ch; }
+summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 500; }
+a:focus-visible, :is(button, input, select, textarea, summary):focus-visible, .soltar:focus-within { outline: 3px solid var(--s1); outline-offset: 2px; }
+.ancho { max-width: 1320px; margin-inline: auto; padding-inline: max(16px, 3vw); }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- Toldo ---------- */
+header {
+  --franja: 34px;
+  position: relative;
+  color: #fff;
+  padding-top: 18px;
+  margin-bottom: 12px;
+  background: repeating-linear-gradient(90deg, var(--toldo) 0 var(--franja), var(--toldo-franja) var(--franja) calc(2 * var(--franja)));
+}
+header::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto; /* un píxel dentro: sin él asoma una raya */
+  height: 11px;
+  background: inherit;
+  -webkit-mask: radial-gradient(calc(var(--franja) / 2) 11px at 50% 0, #000 97%, transparent) 0 0 / var(--franja) 11px repeat-x;
+  mask: radial-gradient(calc(var(--franja) / 2) 11px at 50% 0, #000 97%, transparent) 0 0 / var(--franja) 11px repeat-x;
+}
+header .ancho { display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: end; }
+h1 { font-size: clamp(28px, 4vw, 40px); }
+#resumen { margin: 0; flex: 1 1 280px; font-size: 15px; color: #d9ece4; }
+header .zona { grid-auto-flow: column; align-items: center; justify-content: start; gap: 8px; color: #d9ece4; }
+header select { background: #fff; color: #17201c; border-color: #fff; font-weight: 700; max-width: 340px; }
+nav { display: flex; gap: 2px; width: 100%; margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+nav a { flex: none; padding: 11px 14px 9px; min-height: 44px; color: #fff; text-decoration: none; font-weight: 500; border-bottom: 4px solid transparent; }
+nav a:hover { border-color: #ffffff66; }
+nav a[aria-current] { border-color: #fff; font-weight: 700; }
+nav a:focus-visible { outline-color: #fff; outline-offset: -4px; }
+#ficha:focus { outline: none; } /* recibe el foco al abrirse, pero no es un control */
+#aviso-ejemplo { max-width: none; margin: 22px auto 0; padding: 8px 16px; width: fit-content; background: var(--aviso); border-radius: 8px; }
+
+main { padding-block: 24px 64px; }
+main section > h2:first-child { margin-bottom: 4px; }
+
+/* ---------- Formularios ---------- */
+label { display: grid; gap: 3px; font-size: 14px; color: var(--sub); }
+input, select, textarea, button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+button { width: auto; cursor: pointer; font-weight: 500; }
+button:hover { background: var(--soft); }
+button:disabled { opacity: 0.55; cursor: default; }
+button.principal { background: var(--toldo); border-color: var(--toldo); color: #fff; }
+button.peligro { border-color: var(--peligro); color: var(--peligro); }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; margin: 12px 0 14px; }
+.casilla { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: 15px; }
+.casilla input { flex: none; width: 20px; height: 20px; min-height: 0; accent-color: var(--toldo); }
+.doble { grid-column: span 2; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+.mensaje { min-height: 24px; font-size: 15px; }
+.nota { font-size: 14px; color: var(--sub); }
+.vacio { padding: 20px 4px; }
+.soltar { border: 2px dashed var(--line); border-radius: 12px; padding: 18px; color: var(--ink); font-size: 16px; }
+.soltar.encima { border-color: var(--acento); background: var(--soft); }
+.soltar input { border: 0; padding-inline: 0; background: none; }
+
+/* ---------- Mapa y lista ---------- */
+#filtros > summary { display: none; }
+.mapa-y-lista { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.marco { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#mapa-svg { display: block; width: 100%; height: min(72vh, 660px); touch-action: pan-y; cursor: grab; }
+#mapa-svg text { paint-order: stroke; stroke: var(--bg); stroke-linejoin: round; }
+#mapa-vacio { position: absolute; inset: 40% 24px auto; text-align: center; max-width: none; }
+.controles { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; justify-items: end; }
+.controles button { min-width: 44px; padding: 0 10px; }
+.controles button[aria-pressed="true"] { background: var(--toldo); color: #fff; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 9px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--sub); }
+.leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; vertical-align: -1px; }
+.vivienda { cursor: pointer; }
+
+#lista-resumen { margin-top: 0; }
+#lista { max-height: min(72vh, 660px); overflow: auto; border-top: 1px solid var(--line); }
+.vivienda-corta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 14px;
+  width: 100%;
+  padding: 12px 8px;
+  text-align: left;
+  font-weight: 400;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.vivienda-corta small { display: block; }
+.vivienda-corta .etiquetas { grid-column: 1 / -1; }
+.der { text-align: right; }
+.dif { font-weight: 700; margin: 0; }
+.dif i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; }
+.mas { width: 100%; border: 0; border-radius: 0; font-weight: 700; }
+.tag { display: inline-block; margin: 3px 5px 0 0; padding: 1px 8px; font-size: 13px; background: var(--soft); border-radius: 5px; }
+.tag.aviso { background: var(--aviso); }
+
+#ficha { max-height: min(84vh, 820px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px 20px; }
+#ficha h2 { margin-top: 12px; }
+.volver { padding: 4px 10px; min-height: 40px; }
+.grande { font: 700 34px/1.05 var(--titulos); }
+.valor { margin: 14px 0; padding: 14px 16px; background: var(--soft); border-radius: 10px; }
+.valor p:first-child { margin-top: 0; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 16px; margin: 18px 0; }
+dt { font-size: 14px; color: var(--sub); }
+dd { margin: 0; }
+
+/* ---------- Tablas ---------- */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 500; color: var(--sub); font-size: 14px; }
+td, th { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td:last-child, th:last-child { padding-right: 0; }
+.num { text-align: right; white-space: nowrap; }
+.num + td:not(.num) { padding-left: 6px; }
+td small { display: block; }
+td button, td input { min-height: 38px; padding: 4px 10px; font-size: 15px; }
+.testigos { font-size: 14px; min-width: 960px; }
+.testigos td:first-child { min-width: 200px; }
+.testigos td:nth-last-child(2) { font-weight: 700; }
+.testigos .fuera td { color: var(--sub); }
+.testigos .fuera td:not(:first-child):not(:last-child) { text-decoration: line-through; }
+.calidad { min-width: 460px; }
+
+/* ---------- Mercado, tasación y método ---------- */
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 8px 44px; }
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px 28px; margin: 20px 0 10px; padding-block: 18px; border-block: 1px solid var(--line); }
+.cifras span { display: block; margin-top: 4px; font-size: 15px; color: var(--sub); max-width: 28ch; }
+#mercado-notaria { max-width: 900px; }
+.grafico { display: block; width: 100%; height: 280px; }
+.grafico.bajo { height: 190px; }
+svg text { font: 13px var(--texto); fill: var(--sub); }
+svg text.destacado { fill: var(--ink); font-weight: 700; }
+.leyenda-lineas { min-height: 22px; font-size: 14px; color: var(--sub); }
+.leyenda-lineas i { display: inline-block; width: 16px; height: 3px; margin: 0 6px 0 14px; vertical-align: 4px; }
+.leyenda-lineas i:first-child { margin-left: 0; }
+.leyenda-lineas .circulo { width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; }
+.leyenda-lineas .discontinua { height: 0; border-top: 2px dashed var(--n0); }
+.barras > div { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 8px 0; font-size: 15px; }
+.barras i { display: block; height: 20px; border-radius: 0 4px 4px 0; }
+.barras b { min-width: 5.2em; text-align: right; font-variant-numeric: tabular-nums; }
+
+.tasacion { margin: 18px 0 6px; padding: 22px 0 6px; border-top: 1px solid var(--line); }
+.tasacion h2 { font-size: clamp(28px, 4.4vw, 46px); }
+.franja { position: relative; height: 68px; margin: 22px 0 8px; max-width: 860px; }
+.franja i { position: absolute; }
+.franja .rango { top: 22px; height: 16px; border-radius: 8px; background: var(--b1); }
+.franja .centro { top: 14px; width: 4px; height: 32px; margin-left: -2px; background: var(--ink); }
+.franja .pedido { top: 18px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--s2); border: 3px solid var(--bg); }
+.franja small { position: absolute; top: 46px; white-space: nowrap; }
+.franja .piden { top: -6px; transform: translateX(-50%); }
+.avisos { padding-left: 0; list-style: none; }
+.avisos li { padding: 8px 0; margin: 0; border-bottom: 1px solid var(--line); }
+
+#ayuda { position: fixed; z-index: 9; max-width: 280px; padding: 7px 11px; font-size: 14px; pointer-events: none; color: var(--bg); background: var(--ink); border-radius: 7px; }
+
+@media (max-width: 860px) {
+  #filtros > summary { display: list-item; font-weight: 700; }
+  .mapa-y-lista { grid-template-columns: minmax(0, 1fr); }
+  #mapa-svg { height: 52vh; }
+  #lista, #ficha { max-height: none; }
+  .barras > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .barras .pista { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 420px) {
+  nav a { padding-inline: 9px; }
+  .doble { grid-column: 1 / -1; }
+  .grande { font-size: 30px; }
+}
+@media print {
+  header, nav, .campos, .controles, .acciones { display: none; }
+}

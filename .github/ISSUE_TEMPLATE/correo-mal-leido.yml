@@ -1,0 +1,43 @@
+name: Un correo se lee mal
+description: Falta un anuncio, el precio no es el que es, la calle sale cambiada…
+title: "Correo mal leído: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No pegues el correo tal cual.** Guárdalo como `.eml` y ejecuta:
+
+        ```
+        npx github:royo-cloud/radar-vivienda anonimizar correo.eml
+        ```
+
+        Repasa el resultado y quita lo que reconozcas antes de pegarlo.
+  - type: dropdown
+    id: portal
+    attributes:
+      label: Portal
+      options: [idealista, Fotocasa]
+    validations:
+      required: true
+  - type: textarea
+    id: fallo
+    attributes:
+      label: Qué sale mal
+      placeholder: "El precio sale vacío cuando el anuncio lleva dos precios."
+    validations:
+      required: true
+  - type: textarea
+    id: correo
+    attributes:
+      label: Correo anonimizado
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: repaso
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: He repasado el texto y no contiene direcciones, nombres, teléfonos ni enlaces reales.
+          required: true

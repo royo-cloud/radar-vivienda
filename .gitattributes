@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.gif binary
+dist/** linguist-generated
+demo/datos.json linguist-generated
+package-lock.json linguist-generated

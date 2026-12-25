@@ -1,0 +1,29 @@
+name: Algo no funciona
+description: Un fallo en la página, en el recolector o en la línea de comandos
+title: "Fallo: "
+labels: [bug]
+body:
+  - type: dropdown
+    id: donde
+    attributes:
+      label: Dónde
+      options: [Página en el navegador, Recolector de Google, Línea de comandos, Descargador por IMAP]
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Qué has hecho y qué ha pasado
+      description: Sin datos reales, por favor. Si pasa también con la demostración, dilo.
+    validations:
+      required: true
+  - type: textarea
+    id: mensaje
+    attributes:
+      label: Mensaje de error
+      description: El que sale en pantalla, en la consola del navegador o en «Ejecuciones» de Apps Script.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Versión del Radar y del navegador o de Node

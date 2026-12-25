@@ -1,0 +1,56 @@
+name: Demostración
+
+# Publica dist/radar.html en GitHub Pages. Hay que activarlo una vez, en Settings,
+# Pages, Source: GitHub Actions, y lanzarlo a mano la primera: Actions,
+# Demostración, Run workflow. Hasta entonces, no hace nada.
+on:
+  push:
+    branches: [main]
+    paths: [dist/radar.html, docs/imagenes/social.png, .github/workflows/demostracion.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: paginas
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ¿Está activado GitHub Pages?
+        id: paginas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > /dev/null 2>&1; then
+            echo "activado=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages no está activado: Settings, Pages, Source: GitHub Actions."
+          fi
+      - name: Preparar
+        if: steps.paginas.outputs.activado
+        env:
+          DIRECCION: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          mkdir -p sitio
+          cp docs/imagenes/social.png sitio/
+          # La vista previa que sale al compartir el enlace, solo en la primera etiqueta <title>
+          sed "0,\|</title>|s||</title><meta property=\"og:title\" content=\"Radar de vivienda\"><meta property=\"og:description\" content=\"Tus alertas de idealista y Fotocasa, convertidas en la memoria del mercado.\"><meta property=\"og:image\" content=\"$DIRECCION/social.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">|" dist/radar.html > sitio/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.paginas.outputs.activado
+        with:
+          path: sitio
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        if: steps.paginas.outputs.activado
+        id: despliegue

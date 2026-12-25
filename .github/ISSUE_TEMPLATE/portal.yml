@@ -1,0 +1,25 @@
+name: Añadir un portal
+description: Las alertas de un portal que todavía no se sabe leer
+title: "Portal nuevo: "
+labels: [enhancement]
+body:
+  - type: input
+    id: portal
+    attributes:
+      label: Portal y dirección desde la que envía las alertas
+    validations:
+      required: true
+  - type: textarea
+    id: ejemplo
+    attributes:
+      label: Texto de un correo, sin datos personales
+      description: Un anuncio nuevo y, si puedes, una bajada de precio. Cambia calles, números y enlaces.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: ayuda
+    attributes:
+      label: ¿Te animas a escribirlo?
+      options:
+        - label: Sí, he visto docs/portales.md

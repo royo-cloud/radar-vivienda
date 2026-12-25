@@ -1,0 +1,108 @@
+# Arquitectura
+
+```mermaid
+flowchart LR
+  correo[("Correo")] --> portales
+  subgraph nucleo ["Núcleo común"]
+    portales["Portales<br>leen cada correo"] --> historico["Histórico<br>avisos"]
+    historico --> viviendas["Viviendas<br>anuncios agrupados"]
+    viviendas --> valoracion["Valoración<br>testigos y regresión"]
+    fuentes["Fuentes<br>IGN, INE, Catastro, Notariado"] -.-> valoracion
+  end
+  valoracion --> app["Aplicación<br>mapa, mercado, tasación"]
+  valoracion --> salidas["GeoLibre, GeoJSON,<br>CSV, informe"]
+```
+
+El cálculo es uno solo y corre igual en el navegador y en Node. En Google Apps Script corren los mismos lectores de correo y las mismas fuentes; allí no se valora nada, porque lo hace la página al abrirse. Lo que cambia es de dónde llega el correo y dónde se guarda.
+
+| Carpeta | Qué hay | Qué no puede hacer |
+| --- | --- | --- |
+| `src/nucleo` | Histórico, viviendas, modelo, tasación, métricas | Tocar el navegador, Node, Google o la red |
+| `src/portales` | Un lector por portal | Saber quién le pasa el correo |
+| `src/correo` | `.eml`, `.mbox`, `.zip` y HTML a texto | – |
+| `src/fuentes` | IGN, INE, Catastro, Notariado | Hacer la petición: solo dicen qué hay que pedir |
+| `src/salidas` | CSV, GeoJSON, GeoLibre, informe, copia de seguridad | Calcular |
+| `src/datos` | ITP y valores de partida | – |
+| `src/web` | La aplicación | Saber dónde se guarda: se lo dice el anfitrión |
+| `src/apps-script` | El recolector | Escribir fuera de su hoja |
+| `src/cli` | La línea de comandos | – |
+
+Las formas de los datos están en [`src/nucleo/tipos.js`](../src/nucleo/tipos.js).
+
+## Decisiones
+
+**El aviso es la verdad.** Solo se guarda lo que dijo cada correo. Viviendas, días en venta y valores se recalculan siempre, así que cambiar una fórmula no pide migrar nada.
+
+**Sin dependencias en ejecución.** El programa lee tu correo. Cuanto menos código ajeno, menos hay que confiar y menos se rompe solo. Las de desarrollo son para probar y revisar.
+
+**Las fuentes son generadores.** Apps Script hace las peticiones de forma síncrona, y el navegador y Node, no. Cada fuente cede una dirección y recibe su JSON; dos funciones de veinte líneas en `src/fuentes/consultas.js` la conducen de una manera u otra. De paso, se prueban sin red.
+
+```js
+export function* indiceDePrecios(comunidad) {
+  const series = yield 'https://servicios.ine.es/…';
+  return series.find((s) => s.Nombre.startsWith(comunidad));
+}
+```
+
+**Un solo archivo.** `dist/radar.html` lleva dentro el programa, los estilos, las letras y la demostración. Se abre con doble clic y se puede guardar o mandar como cualquier archivo. `herramientas/construir.js` une los módulos sin comprimirlos ni transformarlos: lo que pegas en tu cuenta de Google se puede leer.
+
+**Una política de seguridad estricta.** La página lleva la huella de su propio programa y la lista de sitios con los que puede hablar. Aunque un correo malicioso colara código, el navegador no lo ejecutaría ni lo dejaría conectarse a otra parte. La que sirve Google no puede llevarla, porque Google añade código suyo.
+
+**`dist/` está en el repositorio.** Así se puede usar sin instalar nada. La integración continua falla si no corresponde a `src/`.
+
+## Llevarlo a otro sitio
+
+La aplicación recibe un **anfitrión**, un objeto que guarda, descarga y da los datos. Hay dos: el del navegador (`src/web/anfitriones/local.js`) y el de Google (`google.js`). Para meterla en otra parte, como una extensión o una aplicación de escritorio, se escribe otro:
+
+```js
+import { arrancar } from './src/web/principal.js';
+
+arrancar({
+  id: 'mio',
+  red: true, // ¿puede cargar el callejero de fondo?
+  zonasEditables: true,
+
+  /** Los datos al abrir. */
+  cargar: async () => ({
+    datos: { zonas: [], eventos: [], calles: [], notariado: [], indices: {}, notas: {}, referencias: {}, poligonos: {}, fincas: {} },
+    ejemplo: false,
+    hoy: '2026-12-25',
+  }),
+
+  /** Guarda una parte de los datos. `clave` llega cuando solo ha cambiado una entrada. */
+  guardar: async (parte, valor, clave) => {},
+
+  /** Entrega un archivo al usuario. */
+  descargar: async (nombre, contenido, tipo) => {},
+
+  /** Pide un JSON a una fuente oficial. */
+  pedirJson: async (url) => (await fetch(url)).json(),
+
+  /** Opcional: pinta en la pestaña Datos cómo se añaden correos. */
+  iniciarConexion: (contenedor) => {},
+});
+```
+
+El cálculo también se puede usar suelto, sin aplicación:
+
+```js
+import { analizarZona } from './src/nucleo/analisis.js';
+import { valorar } from './src/nucleo/tasacion/valoracion.js';
+
+const { viviendas, comparables, modelo, calibracion } = analizarZona({ filas, zona, hoy: '2026-12-25' });
+valorar({ m2: 75, planta: 2, asc: 1, ext: 1, marcas: '' }, comparables, modelo, calibracion);
+// { em2, minimo, maximo, nivel, comparacion, regresion }
+```
+
+## Pruebas
+
+| Qué | Dónde |
+| --- | --- |
+| Cada módulo, con casos pequeños | `test/unidad` |
+| De una ciudad entera a correos y de vuelta, sin perder nada | `test/unidad/ida-y-vuelta.test.js` |
+| El recolector ya construido, dentro de un Google simulado | `test/unidad/apps-script.test.js` |
+| Los cálculos, contra otra implementación en Python | `test/referencia` |
+| La aplicación en Chromium: cargar, situar, recargar, exportar, restaurar, teclado, móvil | `test/navegador` |
+| Que `dist/` esté al día y que no haya datos reales en el repositorio | `test/unidad/proyecto.test.js` |
+
+La ciudad inventada (`demo/generar.js`) se genera con efectos conocidos, así que también sirve de examen: el modelo tiene que recuperarlos.
