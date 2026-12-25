@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+.DS_Store
+
+# Tus correos y lo que sale de ellos nunca van al repositorio
+*.mbox
+*.csv
+/*.eml
+/*.zip
+/radar/
+/radar-*.json
+
+# Credenciales de clasp
+.clasp.json
+.clasprc.json

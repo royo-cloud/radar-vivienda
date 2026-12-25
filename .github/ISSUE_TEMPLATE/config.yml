@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Problemas al instalar
+    url: https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#problemas-frecuentes
+    about: Las dudas más habituales ya están respondidas aquí.

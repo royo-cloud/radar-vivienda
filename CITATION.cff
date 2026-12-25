@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: Si usas este programa en un trabajo, puedes citarlo así.
+title: Radar de vivienda
+abstract: >-
+  Convierte las alertas inmobiliarias del correo en un histórico privado de
+  precios y valora cada vivienda por comparación y por regresión.
+type: software
+authors:
+  - name: royo-cloud
+repository-code: https://github.com/royo-cloud/radar-vivienda
+license: MIT
+version: 1.0.0
+date-released: 2026-12-25
+keywords:
+  - vivienda
+  - tasación
+  - modelos automatizados de valoración
+  - precios hedónicos

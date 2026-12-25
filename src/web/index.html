@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Radar de vivienda</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Convierte tus alertas de idealista y Fotocasa en un histórico privado: precios, tiempo en venta y valoración por comparables.">
+<!-- cabecera -->
+</head>
+<body>
+<header>
+  <div class="ancho">
+    <h1>Radar de vivienda</h1>
+    <label class="zona">Zona<select id="zona"></select></label>
+    <p id="resumen">Cargando…</p>
+    <nav aria-label="Secciones">
+      <a href="#mapa">Mapa</a><a href="#mercado">Mercado</a><a href="#tasar">Tasar</a><a href="#datos">Datos</a><a href="#metodo">Método</a>
+    </nav>
+  </div>
+</header>
+<aside id="aviso-ejemplo" hidden>Estás viendo una ciudad inventada. <a href="#datos">Carga tus alertas</a> para ver la tuya.</aside>
+
+<main class="ancho">
+  <section id="vista-mapa">
+    <details id="filtros" open><summary id="filtros-resumen">Filtros</summary>
+    <div class="campos">
+      <label>Barrio<select id="f-barrio"></select></label>
+      <label>Precio máximo (€)<input id="f-precio" inputmode="numeric" placeholder="Sin límite"></label>
+      <label>Metros mínimos<input id="f-m2" inputmode="numeric" placeholder="Sin límite"></label>
+      <label>Habitaciones<select id="f-hab"><option value="0">Todas</option><option value="1">1 o más</option><option value="2">2 o más</option><option value="3">3 o más</option><option value="4">4 o más</option></select></label>
+      <label>Última señal<select id="f-senal"><option value="30">En 30 días</option><option value="60" selected>En 60 días</option><option value="90">En 90 días</option><option value="9999">Todo el histórico</option></select></label>
+      <label class="doble">Ordenar por<select id="f-orden"><option value="valor">Más por debajo, según su fiabilidad</option><option value="diferencia">Mayor diferencia, aunque sea dudosa</option><option value="reciente">Más recientes</option><option value="dias">Más tiempo en venta</option><option value="rebaja">Mayor rebaja</option><option value="precio">Precio</option><option value="em2">Precio por m²</option><option value="igualado">Precio por m² a igual tamaño</option></select></label>
+      <label>Calle o anuncio<input id="f-texto" type="search"></label>
+      <label class="casilla"><input id="f-ascensor" type="checkbox">Con ascensor</label>
+      <label class="casilla doble"><input id="f-excluidas" type="checkbox">Incluir ocupadas, nuda propiedad y casas</label>
+    </div>
+    </details>
+    <div class="mapa-y-lista">
+      <div class="marco">
+        <svg id="mapa-svg" role="img" aria-label="Mapa de las viviendas. La misma información está en la lista."></svg>
+        <p id="mapa-vacio" hidden>Aún no hay calles situadas en esta zona. Se sitúan en <a href="#datos">Datos</a>.</p>
+        <div class="controles"><button id="mapa-acercar" aria-label="Acercar">+</button><button id="mapa-alejar" aria-label="Alejar">−</button><button id="mapa-todo" aria-label="Ver toda la zona">⤢</button><button id="mapa-fondo" aria-pressed="false" hidden>Callejero</button></div>
+        <div class="leyenda">
+          <span><i style="background:var(--b2)"></i>Más de un 22 % por debajo de su valor</span><span><i style="background:var(--b1)"></i>10 a 22 % por debajo</span><span><i style="background:var(--n0)"></i>En su valor</span><span><i style="background:var(--r1)"></i>10 a 22 % por encima</span><span><i style="background:var(--r2)"></i>Más de un 22 %</span>
+          <span>Relleno, portal conocido; aro, solo la calle.</span><span id="mapa-atribucion"></span>
+        </div>
+      </div>
+      <div>
+        <div id="lista-panel"><p id="lista-resumen" class="nota" aria-live="polite"></p><div id="lista"></div></div>
+        <div id="ficha" tabindex="-1" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="vista-mercado" hidden>
+    <h2 id="mercado-titulo"></h2>
+    <div id="mercado-contenido">
+      <div class="cifras" id="mercado-cifras"></div>
+      <div id="mercado-notaria"></div>
+      <div class="columnas">
+        <div><h3>Precio de salida, mes a mes</h3><p class="nota" id="mercado-meses-nota"></p><p class="leyenda-lineas" id="mercado-meses-leyenda"></p><svg class="grafico" id="mercado-meses" role="img" aria-label="Precio de salida por mes"></svg><details><summary>Ver tabla</summary><div id="mercado-meses-tabla"></div></details></div>
+        <div><h3>Cuánto tarda en bajar el precio</h3><p class="nota">Parte de las viviendas que ya han hecho su primera rebaja, según los días desde el alta. Es un mínimo: la que se vende o se retira sin avisar cuenta como si siguiera en venta y sin bajar.</p><svg class="grafico" id="mercado-rebajas" role="img" aria-label="Probabilidad acumulada de rebaja"></svg><details><summary>Ver tabla</summary><div id="mercado-rebajas-tabla"></div></details></div>
+        <div><h3>Precio y tamaño</h3><p class="leyenda-lineas" id="mercado-nube-leyenda"></p><svg class="grafico" id="mercado-nube" role="img" aria-label="Precio de cada vivienda según sus metros"></svg></div>
+        <div><h3>Precio por m² según el tamaño</h3><p class="nota">Mediana, en €/m². Entre paréntesis, cuántas viviendas.</p><div id="mercado-tramos"></div></div>
+        <div><h3>Todo por metro cuadrado</h3><div id="mercado-metro"></div></div>
+        <div><h3>Las que más veces se han anunciado</h3><p class="nota">Con un número nuevo, el portal pone a cero los días en venta. Aquí se suman.</p><div id="mercado-repetidas"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="vista-tasar" hidden>
+    <h2 class="oculto">Tasar una vivienda</h2>
+    <div class="campos">
+      <label>Barrio<select id="t-barrio"></select></label>
+      <label>Calle y número, si los sabes<input id="t-calle" list="t-calles" autocomplete="off"></label><datalist id="t-calles"></datalist>
+      <label>Metros construidos<input id="t-m2" inputmode="numeric" value="75"></label>
+      <label>Habitaciones<input id="t-hab" inputmode="numeric" value="2"></label>
+      <label>Planta<select id="t-planta"><option value="-1">Sótano o semisótano</option><option value="0">Bajo</option><option value="0.5">Entreplanta</option><option value="1">1ª</option><option value="2" selected>2ª</option><option value="3">3ª</option><option value="4">4ª</option><option value="5">5ª o más</option></select></label>
+      <label>Tipo<select id="t-clase"><option>Piso</option><option value="Ático">Ático o dúplex</option></select></label>
+      <label>Estado<select id="t-estado"><option value="">Normal</option><option value="V">Reformado</option><option value="R">A reformar</option></select></label>
+      <label>Año de construcción<input id="t-anio" inputmode="numeric" placeholder="Opcional"></label>
+      <label>Precio que piden (€)<input id="t-precio" inputmode="numeric" placeholder="Opcional"></label>
+      <label>Valor de referencia (€)<input id="t-referencia" inputmode="numeric" placeholder="Opcional"></label>
+      <label class="casilla"><input id="t-asc" type="checkbox" checked>Ascensor</label>
+      <label class="casilla"><input id="t-ext" type="checkbox" checked>Exterior</label>
+      <label class="casilla"><input id="t-garaje" type="checkbox">Garaje incluido</label>
+    </div>
+    <div id="tasar-resultado" aria-live="polite"></div>
+  </section>
+
+  <section id="vista-datos" hidden>
+    <h2>Datos</h2>
+    <h3>Tus zonas</h3>
+    <div id="zonas-tabla"></div><p class="nota" id="zonas-nota"></p>
+    <div class="columnas">
+      <div id="conexion"></div>
+      <div>
+        <h3>Llevártelo</h3>
+        <p>El proyecto se abre en <a href="https://web.geolibre.app" target="_blank" rel="noopener noreferrer">GeoLibre</a>, un visor de mapas libre, con los colores, los filtros y las fichas ya montados. El CSV lleva los avisos de todas tus zonas.</p>
+        <div class="acciones"><button id="exportar-geolibre">Proyecto de GeoLibre</button><button id="exportar-geojson">GeoJSON</button><button id="exportar-csv">CSV</button></div>
+        <p>La copia de seguridad lo guarda todo: avisos, notas, costes y calles situadas. Para recuperarla, arrástrala donde se añaden los correos en <code>radar.html</code>.</p>
+        <div class="acciones"><button id="exportar-copia">Copia de seguridad</button></div>
+        <p class="mensaje" id="exportar-mensaje" aria-live="polite"></p>
+      </div>
+    </div>
+    <h3>Costes, alquiler e hipoteca</h3>
+    <p>Con ellos se calculan el coste real, la rentabilidad y lo que prestaría el banco. Son valores de partida: cámbialos por los tuyos.</p>
+    <div class="campos" id="referencias"></div>
+    <div class="acciones"><button class="principal" id="referencias-guardar">Guardar</button><span class="mensaje" id="referencias-mensaje" aria-live="polite"></span></div>
+    <p class="nota" id="referencias-nota"></p>
+    <h3>Precios escriturados</h3>
+    <p>Lo que de verdad se paga, según las notarías. Búscalo gratis en el <a href="https://penotariado.com/inmobiliario/buscador-precio-vivienda" target="_blank" rel="noopener noreferrer">mapa del Notariado</a> por tu código postal, con los filtros «Pisos» y «Segunda mano», y apúntalo aquí.</p>
+    <div class="campos">
+      <label>Ámbito<input id="n-ambito" placeholder="Código postal o barrio"></label>
+      <label>Tipo<select id="n-tipo"><option>Pisos</option><option>Todos</option><option>Casas</option></select></label>
+      <label>Construcción<select id="n-construccion"><option>Segunda mano</option><option>Todas</option><option>Vivienda nueva</option></select></label>
+      <label>Precio medio (€/m²)<input id="n-em2" inputmode="decimal"></label>
+      <label>Compraventas<input id="n-ventas" inputmode="numeric"></label>
+      <label>Importe medio (€)<input id="n-importe" inputmode="numeric"></label>
+      <label>Superficie media (m²)<input id="n-superficie" inputmode="numeric"></label>
+    </div>
+    <div class="acciones"><button id="notariado-anadir">Añadir</button><span class="mensaje" id="notariado-mensaje" aria-live="polite"></span></div>
+    <div id="notariado-tabla"></div>
+  </section>
+
+  <section id="vista-metodo" hidden>
+    <h2>Cómo se calcula y cuánto se equivoca</h2>
+    <div class="columnas">
+      <div><h3>Cuánto acierta en tu zona</h3><div id="metodo-calidad"></div></div>
+      <div><h3>Qué mueve el precio aquí</h3><div id="metodo-factores"></div>
+        <h3>El valor de una vivienda</h3>
+        <p>Es la media de dos métodos. El de <b>comparación</b> busca los diez testigos más parecidos y corrige cada precio por lo que los distingue. El de <b>regresión</b> aprende de todas las viviendas a la vez. Son los pasos que marca la Orden ECO/805/2003, pero con precios de anuncio y sin visitar nada: orienta, no sustituye a una tasación.</p>
+        <h3>Una vivienda, muchos anuncios</h3>
+        <p>Dos anuncios son la misma vivienda si coinciden municipio, calle, habitaciones, planta y metros (±1) y el precio difiere menos de un 15 %. Sin calle, se exige la misma planta y un precio casi idéntico.</p>
+        <p>Si el primer correo no fue el del alta, la fecha se estima por el número del anuncio, que en idealista crece con el tiempo.</p>
+        <h3>Lo que no se ve</h3>
+        <ul>
+          <li>Son precios pedidos, no de venta.</li>
+          <li>La retirada de un anuncio solo llega de tus favoritos. En los demás, que no haya señal no significa que se haya vendido.</li>
+          <li>Cada alerta ve lo que pasa sus filtros: si tiene precio máximo, la muestra también.</li>
+          <li>Hasta tener unos diez meses de correos, no se corrige lo que hayan subido los precios.</li>
+          <li>No se mezclan zonas ni se comparan casas, viviendas ocupadas, subastas o nudas propiedades.</li>
+          <li>Los datos de partida, como el ITP (<span id="metodo-itp"></span>), caducan.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="nota">Radar de vivienda es software libre con licencia MIT: <a href="https://github.com/royo-cloud/radar-vivienda" target="_blank" rel="noopener noreferrer">código, fórmulas y fuentes</a>. No tiene relación con idealista ni con Fotocasa.</p>
+  </section>
+</main>
+<div id="ayuda" role="status" hidden></div>
+<!-- datos -->
+<!-- programa -->
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "name": "radar-vivienda",
+  "version": "1.0.0",
+  "description": "Convierte tus alertas inmobiliarias en un histórico privado: precios, tiempo en venta, valoración por comparables y mapa.",
+  "keywords": [
+    "vivienda",
+    "tasacion",
+    "idealista",
+    "fotocasa",
+    "real-estate",
+    "spain",
+    "avm",
+    "price-history",
+    "google-apps-script",
+    "geolibre"
+  ],
+  "homepage": "https://royo-cloud.github.io/radar-vivienda/",
+  "repository": "github:royo-cloud/radar-vivienda",
+  "bugs": "https://github.com/royo-cloud/radar-vivienda/issues",
+  "license": "MIT",
+  "author": "royo-cloud",
+  "type": "module",
+  "bin": {
+    "radar-vivienda": "bin/radar.js"
+  },
+  "files": [
+    "bin",
+    "dist/radar.html",
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "construir": "node herramientas/construir.js",
+    "demo": "node bin/radar.js demo",
+    "generar-demo": "node demo/generar.js",
+    "imagenes": "node herramientas/imagenes.js",
+    "lint": "eslint .",
+    "tipos": "tsc",
+    "test": "node --test \"test/unidad/*.test.js\"",
+    "test:navegador": "node --test --test-timeout=120000 \"test/navegador/*.test.js\"",
+    "test:python": "python3 -m unittest discover -s test/python",
+    "comprobar": "npm run lint && npm run tipos && npm run construir -- --comprobar && npm test && npm run test:python && npm run test:navegador"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "playwright": "1.63.0",
+    "typescript": "7.1.2"
+  }
+}

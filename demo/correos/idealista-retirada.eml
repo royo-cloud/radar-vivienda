@@ -1,0 +1,23 @@
+From: idealista <noresponder@idealista.com>
+To: alguien@example.com
+Subject: Uno de tus favoritos ya no está publicado
+Date: Sat, 28 Nov 2026 17:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<p>Tu favorito ya no está publicado</p>
+<table>
+  <tr><td>Piso en Calle de la Brújula, 7, Ensanche del Faro, Puerto Quimera</td></tr>
+  <tr><td>239.900 € 2.999 €/m²</td></tr>
+  <tr><td>3 hab. 80 m² 4ª planta exterior con ascensor</td></tr>
+  <tr><td>Texto</td></tr>
+</table>
+<p>Recomendaciones de pisos similares</p>
+<table>
+  <tr><td><a href="https://www.idealista.com/inmueble/900000202/?xts=SECRETO"><img src="https://img.example/x.jpg"></a></td></tr>
+  <tr><td><a href="https://www.idealista.com/inmueble/900000202/?xts=SECRETO">Ático en Calle del Sextante, Ensanche del Faro, Puerto Quimera</a></td></tr>
+  <tr><td>310.000 € 3.875 €/m²</td></tr>
+  <tr><td>2 hab. 80 m² 6ª planta exterior con ascensor</td></tr>
+  <tr><td>Otro</td></tr>
+</table>
