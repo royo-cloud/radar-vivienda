@@ -65,6 +65,7 @@ async function importar(argumentos) {
   const r = await importarArchivos(archivos, datos);
   if (values.juntar) juntarZonas(datos, values.juntar);
   if (r.correos) console.log(`${contar(r.correos, 'correo')}, ${r.dePortales} de portales${r.sinAnuncios ? ` (${r.sinAnuncios} sin anuncios de venta)` : ''}.`);
+  if (r.reenviados) console.log(`${contar(r.reenviados, 'correo')} sin leer, por estar reenviados: hace falta el original.`);
   if (r.ilegibles) console.log(`${contar(r.ilegibles, 'correo')} sin leer, por estar dañados.`);
   for (const f of r.fallidos) console.error(`No se ha leído ${f}.`);
   console.log(`${r.nuevos === 1 ? '1 aviso nuevo' : `${r.nuevos} avisos nuevos`}.`);

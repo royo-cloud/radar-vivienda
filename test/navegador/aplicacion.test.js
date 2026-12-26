@@ -289,6 +289,41 @@ test('cargar mis correos, situar las calles, recargar y borrar', opciones, async
   await p.context().close();
 });
 
+test('la carga lleva al recuadro y siempre dice qué ha pasado', opciones, async () => {
+  const p = await abrir({ ancho: 390, alto: 760 });
+  const mensaje = () => p.innerText('#archivos-mensaje');
+  const cargar = async (...archivos) => {
+    await p.evaluate(() => (document.getElementById('archivos-mensaje').textContent = ''));
+    await p.setInputFiles('#archivos', archivos);
+    await p.waitForFunction(() => /\.$/.test(document.getElementById('archivos-mensaje').textContent));
+    return mensaje();
+  };
+  await p.click('#aviso-ejemplo a');
+  await p.waitForFunction(() => {
+    const { height, top, bottom } = document.getElementById('soltar').getBoundingClientRect();
+    return height > 0 && top >= 0 && bottom <= innerHeight;
+  });
+  assert.ok(await p.isVisible('text=Descargar mensaje'), 'explica cómo conseguir los archivos');
+
+  // Un correo arrastrado desde Gmail es un enlace, no un archivo
+  const soltar = (selector) =>
+    p.evaluate((s) => {
+      const suceso = new DragEvent('drop', { dataTransfer: new DataTransfer(), bubbles: true, cancelable: true });
+      document.querySelector(s).dispatchEvent(suceso);
+      return suceso.defaultPrevented;
+    }, selector);
+  assert.ok(await soltar('header'), 'fuera del recuadro, el navegador no cambia de página');
+  assert.match(await mensaje(), /no es un archivo/);
+
+  const reenviado = { ...altaIdealista, de: 'Ana <ana@example.com>', asunto: `Fwd: ${altaIdealista.asunto}`, html: `<p>De: idealista &lt;noresponder@idealista.com&gt;</p>${altaIdealista.html}` };
+  assert.match(await cargar(archivo('a.eml', aEml(reenviado))), /reenviado.*original.*ciudad inventada/);
+  assert.match(await cargar(archivo('h.csv', 'fecha,portal,id,tipo,precio,dir,m2\n2026-01-01,i,1,n,100000,Calle A,50\n')), /columna «zona»/);
+  assert.match(await cargar({ name: 'c.zip', mimeType: 'application/zip', buffer: hacerZip({ 'rota.eml': 'nada', 'buena.eml': `\r\n\r\n${aEml(altaIdealista)}` }) }), /^1 aviso nuevo\..*rota\.eml/);
+  assert.ok(await p.isHidden('#aviso-ejemplo'));
+  assert.deepEqual(p.errores, []);
+  await p.context().close();
+});
+
 test('con un solo correo todas las pestañas se entienden', opciones, async () => {
   const p = await abrir();
   await ir(p, 'datos');

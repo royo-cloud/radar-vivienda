@@ -2,6 +2,7 @@ import { eventoAFila } from '../nucleo/eventos.js';
 import { momentoLocal } from '../nucleo/fechas.js';
 import { asignarZona, sumarZona } from '../nucleo/zonas.js';
 import { PORTALES, leerCorreo } from '../portales/index.js';
+import { htmlATexto } from './html.js';
 import { leerMensaje } from './mensajes.js';
 
 /** De mensajes de correo a filas del histórico. Lo usan la página y la línea de comandos. */
@@ -16,13 +17,14 @@ export function pareceDePortal(texto) {
 /**
  * @param {string[]} mensajes textos .eml completos
  * @param {import('../nucleo/zonas.js').Zona[]} zonas se amplía con las zonas nuevas que aparezcan
- * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, ilegibles: number}}
+ * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, reenviados: number, ilegibles: number}}
  */
 export function filasDeMensajes(mensajes, zonas) {
   const filas = [];
   const zonasNuevas = new Set();
   const pendientes = [];
   let sinAnuncios = 0;
+  let reenviados = 0;
   let ilegibles = 0;
 
   const apuntar = (evento, zona) => {
@@ -39,7 +41,8 @@ export function filasDeMensajes(mensajes, zonas) {
       ilegibles++; // un correo dañado no debe impedir que se lean los demás
       continue;
     }
-    if (!eventos.length) sinAnuncios++;
+    if (!eventos.length && estaReenviado(texto)) reenviados++;
+    else if (!eventos.length) sinAnuncios++;
     for (const e of eventos) {
       let zona = asignarZona(e, zonas);
       if (!zona && e.alerta) {
@@ -55,7 +58,12 @@ export function filasDeMensajes(mensajes, zonas) {
     const zona = asignarZona(e, zonas);
     if (zona) apuntar(e, zona);
   }
-  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, ilegibles };
+  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, reenviados, ilegibles };
+}
+
+/** Lo manda otra persona, pero dentro cita a un portal: al reenviarlo se pierden los datos que se leen. */
+function estaReenviado(texto) {
+  return !pareceDePortal(texto) && PORTALES.some((p) => p.esSuyo(htmlATexto(leerMensaje(texto).cuerpo, () => '')));
 }
 
 /** Avisos de un mensaje .eml. */

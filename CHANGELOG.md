@@ -2,6 +2,16 @@
 
 Este archivo sigue el formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### Corregido
+
+- «Carga tus alertas» lleva hasta el recuadro, también en el móvil, y explica cómo sacar los correos de Gmail.
+- La carga ya no se queda en «Leyendo…»: un CSV sin zona, un correo reenviado o uno arrastrado desde Gmail dicen qué ha pasado y qué hacer.
+- Los archivos se pueden soltar en cualquier parte de la página. Antes, fuera del recuadro, el navegador la sustituía por el archivo.
+- El selector ya no filtra por extensión: algunos móviles no dejaban elegir un `.eml` o un `.mbox`.
+- Un correo dañado dentro de un `.zip` no impide leer los demás.
+
 ## [1.0.0] - 2026-12-25
 
 Primera versión pública.

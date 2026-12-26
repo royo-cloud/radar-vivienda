@@ -3237,6 +3237,7 @@ const { eventoAFila } = nucleo_eventos;
 const { momentoLocal } = nucleo_fechas;
 const { asignarZona, sumarZona } = nucleo_zonas;
 const { PORTALES, leerCorreo } = portales_index;
+const { htmlATexto } = correo_html;
 const { leerMensaje } = correo_mensajes;
 
 /** De mensajes de correo a filas del histórico. Lo usan la página y la línea de comandos. */
@@ -3251,13 +3252,14 @@ function pareceDePortal(texto) {
 /**
  * @param {string[]} mensajes textos .eml completos
  * @param {import('../nucleo/zonas.js').Zona[]} zonas se amplía con las zonas nuevas que aparezcan
- * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, ilegibles: number}}
+ * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, reenviados: number, ilegibles: number}}
  */
 function filasDeMensajes(mensajes, zonas) {
   const filas = [];
   const zonasNuevas = new Set();
   const pendientes = [];
   let sinAnuncios = 0;
+  let reenviados = 0;
   let ilegibles = 0;
 
   const apuntar = (evento, zona) => {
@@ -3274,7 +3276,8 @@ function filasDeMensajes(mensajes, zonas) {
       ilegibles++; // un correo dañado no debe impedir que se lean los demás
       continue;
     }
-    if (!eventos.length) sinAnuncios++;
+    if (!eventos.length && estaReenviado(texto)) reenviados++;
+    else if (!eventos.length) sinAnuncios++;
     for (const e of eventos) {
       let zona = asignarZona(e, zonas);
       if (!zona && e.alerta) {
@@ -3290,7 +3293,12 @@ function filasDeMensajes(mensajes, zonas) {
     const zona = asignarZona(e, zonas);
     if (zona) apuntar(e, zona);
   }
-  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, ilegibles };
+  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, reenviados, ilegibles };
+}
+
+/** Lo manda otra persona, pero dentro cita a un portal: al reenviarlo se pierden los datos que se leen. */
+function estaReenviado(texto) {
+  return !pareceDePortal(texto) && PORTALES.some((p) => p.esSuyo(htmlATexto(leerMensaje(texto).cuerpo, () => '')));
 }
 
 /** Avisos de un mensaje .eml. */
@@ -3520,7 +3528,7 @@ async function enteroDe(flujo) {
  * @param {(texto: string) => void} [avisar] progreso
  */
 async function importarArchivos(archivos, datos, avisar = () => {}) {
-  const r = { correos: 0, dePortales: 0, nuevos: 0, zonasNuevas: [], sinAnuncios: 0, ilegibles: 0, fallidos: [] };
+  const r = { correos: 0, dePortales: 0, nuevos: 0, zonasNuevas: [], sinAnuncios: 0, reenviados: 0, ilegibles: 0, fallidos: [] };
   const mensajes = [];
 
   const leerCorreos = async (nombre, flujo) => {
@@ -3529,10 +3537,12 @@ async function importarArchivos(archivos, datos, avisar = () => {}) {
       if (pareceDePortal(m)) mensajes.push(m);
     }
   };
-  const leerTexto = (nombre, texto) => {
+  const leerTexto = (nombre, original) => {
+    const texto = original.trimStart(); // un mensaje copiado a mano suele empezar con líneas en blanco
     if (/\.csv$/i.test(nombre)) {
       const filas = tablaAObjetos(leerCsv(texto)).filter((f) => /^\d{4}-\d\d-\d\d/.test(f.fecha));
       if (!filas.length) throw new Error('no tiene avisos del Radar');
+      if (!filas.some((f) => f.zona || f.alerta)) throw new Error('le falta la columna «zona»');
       r.nuevos += unirFilas(datos.eventos, filas);
     } else if (/\.json$/i.test(nombre)) {
       r.nuevos += sumarCopia(datos, texto);
@@ -3540,6 +3550,14 @@ async function importarArchivos(archivos, datos, avisar = () => {}) {
       r.correos++;
       mensajes.push(texto);
     } else throw new Error('no parece un correo');
+  };
+  /** Uno que falla no impide leer los demás. */
+  const intentar = async (nombre, leer) => {
+    try {
+      await leer();
+    } catch (error) {
+      r.fallidos.push(`${nombre}, ${error.message}`);
+    }
   };
   const leerArchivo = async ({ nombre, blob }) => {
     const inicio = String.fromCharCode(...new Uint8Array(await blob.slice(0, 5).arrayBuffer()));
@@ -3549,20 +3567,16 @@ async function importarArchivos(archivos, datos, avisar = () => {}) {
       const dentro = (await archivosDeZip(blob)).filter((a) => /\.(mbox|eml|csv)$/i.test(a.nombre));
       if (!dentro.length) throw new Error('el .zip no lleva correos dentro');
       for (const a of dentro) {
-        if (/\.mbox$/i.test(a.nombre)) await leerCorreos(nombre, await a.abrir());
-        else leerTexto(a.nombre, await enteroDe(await a.abrir()));
+        await intentar(a.nombre, async () => {
+          if (/\.mbox$/i.test(a.nombre)) await leerCorreos(nombre, await a.abrir());
+          else leerTexto(a.nombre, await enteroDe(await a.abrir()));
+        });
       }
     } else if (inicio === 'From ') await leerCorreos(nombre, blob.stream()); // Apple Mail lo entrega sin extensión
     else leerTexto(nombre, await blob.text());
   };
 
-  for (const archivo of archivos) {
-    try {
-      await leerArchivo(archivo);
-    } catch (error) {
-      r.fallidos.push(`${archivo.nombre}, ${error.message}`);
-    }
-  }
+  for (const archivo of archivos) await intentar(archivo.nombre, () => leerArchivo(archivo));
   completarZonas(datos); // antes de los correos: así caen en las zonas que traiga el histórico
   const { filas, ...cuenta } = filasDeMensajes(mensajes, datos.zonas);
   r.dePortales = mensajes.length;
@@ -4031,25 +4045,61 @@ const anfitrionLocal = {
 };
 
 const ZONA_DE_CARGA = `<p>Suelta aquí tus alertas: el <code>.zip</code> de Google Takeout, una copia del buzón (<code>.mbox</code>) o correos sueltos (<code>.eml</code>). También el histórico en <code>.csv</code> o una copia de seguridad. Se leen en tu navegador y no se envían a ningún sitio.</p>
-      <label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple accept=".eml,.mbox,.csv,.zip,.json"></label>
-      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>`;
+      <label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple></label>
+      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>
+      <details id="como-sacarlos"><summary>Cómo sacar los correos de Gmail</summary>
+      <p><strong>Para probar, uno solo.</strong> En un ordenador, abre una alerta de idealista o Fotocasa, pulsa los tres puntos de arriba a la derecha del mensaje y elige «Descargar mensaje». Sale un <code>.eml</code>.</p>
+      <p><strong>Todas.</strong> Ponles una etiqueta. En <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer">Google Takeout</a> deja marcado solo Correo y, dentro, solo esa etiqueta. Google te manda un <code>.zip</code>: tráelo sin descomprimir.</p>
+      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está el <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md" target="_blank" rel="noopener noreferrer">recolector</a>.</p></details>`;
 const DESDE_LA_ORDEN = '<p>Esta página la ha creado la línea de comandos con tus correos dentro. Para añadir más, repite <code>importar</code> con la misma carpeta.</p>';
 
 function prepararCarga() {
   const zona = $('soltar');
+  // Se puede soltar en cualquier parte: fuera del recuadro, el navegador cambiaría la página por el archivo
   for (const e of ['dragover', 'dragleave', 'drop']) {
-    zona.addEventListener(e, (ev) => {
+    addEventListener(e, (ev) => {
+      if (ev.target.closest && ev.target.closest('input:not([type=file])')) return; // arrastrar texto a un campo
       ev.preventDefault();
       zona.classList.toggle('encima', e === 'dragover');
-      if (e === 'drop') recibir([...ev.dataTransfer.files]);
+      if (e !== 'drop') return;
+      irALaCarga();
+      recibir([...ev.dataTransfer.files]);
     });
   }
   $('archivos').onchange = (e) => recibir([...e.target.files]).then(() => (e.target.value = ''));
+  $('como-sacarlos').open = estado.ejemplo;
+  $('aviso-ejemplo').querySelector('a').onclick = (e) => {
+    e.preventDefault();
+    irALaCarga();
+  };
 }
 
+/** En un móvil, el recuadro queda por debajo de lo que se ve al abrir «Datos». */
+function irALaCarga() {
+  const mostrar = () => $('conexion').scrollIntoView({ block: 'start' });
+  if (location.hash === '#datos') return mostrar();
+  addEventListener('hashchange', mostrar, { once: true });
+  location.hash = 'datos';
+}
+
+const SIN_ARCHIVO = 'Eso no es un archivo. Un correo no se puede arrastrar desde Gmail: descárgalo antes, como se explica aquí debajo.';
+
+/** Pase lo que pase, la página dice qué ha ocurrido. */
 async function recibir(archivos) {
   const salida = $('archivos-mensaje');
-  if (!archivos.length) return;
+  if (!archivos.length) {
+    salida.textContent = SIN_ARCHIVO;
+    $('como-sacarlos').open = true;
+    return;
+  }
+  try {
+    await sumar(archivos, salida);
+  } catch (error) {
+    salida.textContent = `No se han podido leer (${error.message}).`;
+  }
+}
+
+async function sumar(archivos, salida) {
   salida.textContent = 'Leyendo…';
   // Los datos propios sustituyen a la demostración, pero solo si traen algo
   const datos = estado.ejemplo ? datosVacios() : estado.datos;
@@ -4058,7 +4108,12 @@ async function recibir(archivos) {
   if (r.zonasNuevas.length) partes.push(`${r.zonasNuevas.length === 1 ? 'Zona nueva' : 'Zonas nuevas'}: ${r.zonasNuevas.join(', ')}.`);
   if (r.sinAnuncios) partes.push(r.sinAnuncios === 1 ? 'Un correo no trae anuncios de venta.' : `${num(r.sinAnuncios)} correos no traen anuncios de venta.`);
   if (r.ilegibles) partes.push(r.ilegibles === 1 ? 'Un correo está dañado y se ha saltado.' : `${num(r.ilegibles)} correos están dañados y se han saltado.`);
+  if (r.reenviados) partes.push(`${r.reenviados === 1 ? 'Un correo está reenviado' : `${num(r.reenviados)} correos están reenviados`} y así no se puede leer: hace falta el original.`);
   for (const f of r.fallidos) partes.push(`No se ha leído ${f}.`);
+  if (!r.nuevos && estado.ejemplo) {
+    partes.push('Sigues viendo la ciudad inventada.');
+    $('como-sacarlos').open = true;
+  }
   if (r.nuevos) {
     const estrena = estado.ejemplo;
     Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });

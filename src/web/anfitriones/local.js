@@ -146,25 +146,61 @@ export const anfitrionLocal = {
 };
 
 const ZONA_DE_CARGA = `<p>Suelta aquí tus alertas: el <code>.zip</code> de Google Takeout, una copia del buzón (<code>.mbox</code>) o correos sueltos (<code>.eml</code>). También el histórico en <code>.csv</code> o una copia de seguridad. Se leen en tu navegador y no se envían a ningún sitio.</p>
-      <label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple accept=".eml,.mbox,.csv,.zip,.json"></label>
-      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>`;
+      <label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple></label>
+      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>
+      <details id="como-sacarlos"><summary>Cómo sacar los correos de Gmail</summary>
+      <p><strong>Para probar, uno solo.</strong> En un ordenador, abre una alerta de idealista o Fotocasa, pulsa los tres puntos de arriba a la derecha del mensaje y elige «Descargar mensaje». Sale un <code>.eml</code>.</p>
+      <p><strong>Todas.</strong> Ponles una etiqueta. En <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer">Google Takeout</a> deja marcado solo Correo y, dentro, solo esa etiqueta. Google te manda un <code>.zip</code>: tráelo sin descomprimir.</p>
+      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está el <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md" target="_blank" rel="noopener noreferrer">recolector</a>.</p></details>`;
 const DESDE_LA_ORDEN = '<p>Esta página la ha creado la línea de comandos con tus correos dentro. Para añadir más, repite <code>importar</code> con la misma carpeta.</p>';
 
 function prepararCarga() {
   const zona = $('soltar');
+  // Se puede soltar en cualquier parte: fuera del recuadro, el navegador cambiaría la página por el archivo
   for (const e of ['dragover', 'dragleave', 'drop']) {
-    zona.addEventListener(e, (ev) => {
+    addEventListener(e, (ev) => {
+      if (ev.target.closest && ev.target.closest('input:not([type=file])')) return; // arrastrar texto a un campo
       ev.preventDefault();
       zona.classList.toggle('encima', e === 'dragover');
-      if (e === 'drop') recibir([...ev.dataTransfer.files]);
+      if (e !== 'drop') return;
+      irALaCarga();
+      recibir([...ev.dataTransfer.files]);
     });
   }
   $('archivos').onchange = (e) => recibir([...e.target.files]).then(() => (e.target.value = ''));
+  $('como-sacarlos').open = estado.ejemplo;
+  $('aviso-ejemplo').querySelector('a').onclick = (e) => {
+    e.preventDefault();
+    irALaCarga();
+  };
 }
 
+/** En un móvil, el recuadro queda por debajo de lo que se ve al abrir «Datos». */
+function irALaCarga() {
+  const mostrar = () => $('conexion').scrollIntoView({ block: 'start' });
+  if (location.hash === '#datos') return mostrar();
+  addEventListener('hashchange', mostrar, { once: true });
+  location.hash = 'datos';
+}
+
+const SIN_ARCHIVO = 'Eso no es un archivo. Un correo no se puede arrastrar desde Gmail: descárgalo antes, como se explica aquí debajo.';
+
+/** Pase lo que pase, la página dice qué ha ocurrido. */
 async function recibir(archivos) {
   const salida = $('archivos-mensaje');
-  if (!archivos.length) return;
+  if (!archivos.length) {
+    salida.textContent = SIN_ARCHIVO;
+    $('como-sacarlos').open = true;
+    return;
+  }
+  try {
+    await sumar(archivos, salida);
+  } catch (error) {
+    salida.textContent = `No se han podido leer (${error.message}).`;
+  }
+}
+
+async function sumar(archivos, salida) {
   salida.textContent = 'Leyendo…';
   // Los datos propios sustituyen a la demostración, pero solo si traen algo
   const datos = estado.ejemplo ? datosVacios() : estado.datos;
@@ -173,7 +209,12 @@ async function recibir(archivos) {
   if (r.zonasNuevas.length) partes.push(`${r.zonasNuevas.length === 1 ? 'Zona nueva' : 'Zonas nuevas'}: ${r.zonasNuevas.join(', ')}.`);
   if (r.sinAnuncios) partes.push(r.sinAnuncios === 1 ? 'Un correo no trae anuncios de venta.' : `${num(r.sinAnuncios)} correos no traen anuncios de venta.`);
   if (r.ilegibles) partes.push(r.ilegibles === 1 ? 'Un correo está dañado y se ha saltado.' : `${num(r.ilegibles)} correos están dañados y se han saltado.`);
+  if (r.reenviados) partes.push(`${r.reenviados === 1 ? 'Un correo está reenviado' : `${num(r.reenviados)} correos están reenviados`} y así no se puede leer: hace falta el original.`);
   for (const f of r.fallidos) partes.push(`No se ha leído ${f}.`);
+  if (!r.nuevos && estado.ejemplo) {
+    partes.push('Sigues viendo la ciudad inventada.');
+    $('como-sacarlos').open = true;
+  }
   if (r.nuevos) {
     const estrena = estado.ejemplo;
     Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });

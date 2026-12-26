@@ -41,7 +41,7 @@ async function enteroDe(flujo) {
  * @param {(texto: string) => void} [avisar] progreso
  */
 export async function importarArchivos(archivos, datos, avisar = () => {}) {
-  const r = { correos: 0, dePortales: 0, nuevos: 0, zonasNuevas: [], sinAnuncios: 0, ilegibles: 0, fallidos: [] };
+  const r = { correos: 0, dePortales: 0, nuevos: 0, zonasNuevas: [], sinAnuncios: 0, reenviados: 0, ilegibles: 0, fallidos: [] };
   const mensajes = [];
 
   const leerCorreos = async (nombre, flujo) => {
@@ -50,10 +50,12 @@ export async function importarArchivos(archivos, datos, avisar = () => {}) {
       if (pareceDePortal(m)) mensajes.push(m);
     }
   };
-  const leerTexto = (nombre, texto) => {
+  const leerTexto = (nombre, original) => {
+    const texto = original.trimStart(); // un mensaje copiado a mano suele empezar con líneas en blanco
     if (/\.csv$/i.test(nombre)) {
       const filas = tablaAObjetos(leerCsv(texto)).filter((f) => /^\d{4}-\d\d-\d\d/.test(f.fecha));
       if (!filas.length) throw new Error('no tiene avisos del Radar');
+      if (!filas.some((f) => f.zona || f.alerta)) throw new Error('le falta la columna «zona»');
       r.nuevos += unirFilas(datos.eventos, filas);
     } else if (/\.json$/i.test(nombre)) {
       r.nuevos += sumarCopia(datos, texto);
@@ -61,6 +63,14 @@ export async function importarArchivos(archivos, datos, avisar = () => {}) {
       r.correos++;
       mensajes.push(texto);
     } else throw new Error('no parece un correo');
+  };
+  /** Uno que falla no impide leer los demás. */
+  const intentar = async (nombre, leer) => {
+    try {
+      await leer();
+    } catch (error) {
+      r.fallidos.push(`${nombre}, ${error.message}`);
+    }
   };
   const leerArchivo = async ({ nombre, blob }) => {
     const inicio = String.fromCharCode(...new Uint8Array(await blob.slice(0, 5).arrayBuffer()));
@@ -70,20 +80,16 @@ export async function importarArchivos(archivos, datos, avisar = () => {}) {
       const dentro = (await archivosDeZip(blob)).filter((a) => /\.(mbox|eml|csv)$/i.test(a.nombre));
       if (!dentro.length) throw new Error('el .zip no lleva correos dentro');
       for (const a of dentro) {
-        if (/\.mbox$/i.test(a.nombre)) await leerCorreos(nombre, await a.abrir());
-        else leerTexto(a.nombre, await enteroDe(await a.abrir()));
+        await intentar(a.nombre, async () => {
+          if (/\.mbox$/i.test(a.nombre)) await leerCorreos(nombre, await a.abrir());
+          else leerTexto(a.nombre, await enteroDe(await a.abrir()));
+        });
       }
     } else if (inicio === 'From ') await leerCorreos(nombre, blob.stream()); // Apple Mail lo entrega sin extensión
     else leerTexto(nombre, await blob.text());
   };
 
-  for (const archivo of archivos) {
-    try {
-      await leerArchivo(archivo);
-    } catch (error) {
-      r.fallidos.push(`${archivo.nombre}, ${error.message}`);
-    }
-  }
+  for (const archivo of archivos) await intentar(archivo.nombre, () => leerArchivo(archivo));
   completarZonas(datos); // antes de los correos: así caen en las zonas que traiga el histórico
   const { filas, ...cuenta } = filasDeMensajes(mensajes, datos.zonas);
   r.dePortales = mensajes.length;
