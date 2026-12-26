@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/imagenes/portada.png" alt="Radar de vivienda: your idealista and Fotocasa alerts, turned into the memory of the market" width="100%">
+  <img src="docs/imagenes/portada.png" alt="Radar de vivienda: your idealista and Fotocasa alerts hold the history of every home. Use it to look ahead." width="100%">
 </p>
 
 <p align="center">
@@ -9,19 +9,26 @@
 
 Spanish property portals have no memory. A flat is taken down, comes back with a new ID, and its days on market restart from zero. The price cut disappears too.
 
-Your inbox remembers. **Radar de vivienda** (“housing radar”) reads the alert emails you already get from idealista and Fotocasa and rebuilds each home's history: how long it has really been for sale, how much it has dropped, what is being asked for similar homes, and how far to trust that figure. The app and the docs are in Spanish; this page covers the essentials.
+Your inbox remembers. **Radar de vivienda** (“housing radar”) reads the alert emails you already get from idealista and Fotocasa, rebuilds each home's history and uses it to **look ahead**: which homes are likely to cut their price and when, which ones not to let go, and how often one like the one you want comes up. The app and the docs are in Spanish; this page covers the essentials.
 
-<p align="center">
-  <img src="docs/imagenes/recorrido.gif" alt="From the map to a listing, and from the listing to its valuation with ten comparables" width="860">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/anticipar-oscuro.png">
+  <img src="docs/imagenes/anticipar.png" alt="Homes for sale, each with a 30-day strip showing when a price cut is most likely, its probability and the price it would drop to">
+</picture>
+
+None of this is on any portal or in any statistic: it comes from your own history, which cannot be rebuilt later. If you already get alerts, it started the day you created them.
 
 ## What it does
+
+- **Anticipates price cuts.** It counts how often homes in your area drop, depending on how long the price has been still and how many cuts came before, and gives each one a 30-day probability. Then it goes back in time and checks whether its forecasts came true.
+- **Tells you whether to hurry**: what waiting a month saves on average, the odds that the home will be gone, and how often one just as good comes up.
 
 - **Merges relisted homes.** The same flat posted three times counts once, with all its days on market and all its price cuts.
 - **Values every home and shows its working.** It picks the ten closest comparables, adjusts their prices for what sets them apart, and cross-checks with a hedonic regression. Every valuation comes with a range and a confidence level.
 - **Measures its own error** in your area, using the metrics of the Bank of Spain and the IAAO (International Association of Assessing Officers).
 - **Compares asking prices with closing prices**, using notarial data and the official house price index.
 - **Does the sums**: transfer tax by region, fees, refurbishment, what the bank would lend if the appraisal comes in low, and rental yield.
+- **Useful from the first email.** While your history is short it starts from what is already known: what each feature is worth, measured on 147,536 homes, and published market figures. In Madrid, also the notarial prices of its 135 neighbourhoods, which you can browse without any alerts.
 - **Works anywhere in Spain.** Each alert is an area.
 - **Stays yours.** No server, no account, no runtime dependencies. It never visits the portals: it only reads what they emailed you.
 
@@ -36,16 +43,20 @@ Your inbox remembers. **Radar de vivienda** (“housing radar”) reads the aler
 
 ## How accurate is it?
 
-In a real urban area with 379 comparable homes, valuing each one as if its price were unknown:
+**Values.** Tested on real homes in 180 neighbourhoods of three cities ([idealista18](https://github.com/paezha/idealista18), open data): it sees some homes and values others it has not seen. Median error:
 
-| Confidence | Homes | Median error |
-| --- | ---: | ---: |
-| High | 181 | 7.3% |
-| Medium | 108 | 10.7% |
-| Low | 90 | 19.3% |
-| **All** | **379** | **10.0%** |
+| Homes seen | Madrid | Barcelona | Valencia |
+| --- | ---: | ---: | ---: |
+| 15 | 13.5% | 13.3% | 17.8% |
+| 60 | 11.8% | 12.2% | 15.9% |
+| 250 | 10.5% | 11.1% | 13.2% |
+| Neighbourhood median alone | 15.1% | 14.1% | 18.3% |
 
-The neighbourhood median alone missed by 13.3%. Each value carries a range built to hold eight times out of ten; tested on homes it had not seen, it held between 81% and 89% of the time. This is error against **asking** prices, not sale prices, and it is **not an appraisal**: nobody has visited the home. A bank would not accept it either: the mean error is 15%, and the Bank of Spain treats more than 13% as excessive in appraisers' models. Method and sources: [metodologia.md](docs/metodologia.md), [tasacion.md](docs/tasacion.md).
+Each value carries a range built to hold eight times out of ten; here it held between 79% and 90% of the time.
+
+**Price cuts.** In a real eight-month history, going back to twelve past dates, 15% of the homes it rated most likely cut their price within 30 days, against 8% of the least likely. It tells them apart; it does not foresee which one will drop.
+
+This is error against **asking** prices, not sale prices, and it is **not an appraisal**: nobody has visited the home, and a bank would not accept it. Method and sources: [metodologia.md](docs/metodologia.md), [tasacion.md](docs/tasacion.md).
 
 ## Privacy
 
@@ -57,4 +68,4 @@ A new portal is [one file and one test](docs/portales.md). Reports of emails tha
 
 ## Licence
 
-[MIT](LICENSE). Independent project, not affiliated with idealista, Fotocasa or the Spanish notaries. The demo town, its streets and its homes are fictional.
+The program is under the [MIT licence](LICENSE); the Madrid data file, `src/datos/madrid.js`, derives in part from idealista18 and is under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ([sources](docs/fuentes.md#datos-que-van-dentro)). Independent project, not affiliated with idealista, Fotocasa, the Spanish notaries, INE or the Madrid regional government. The demo town, its streets and its homes are fictional.

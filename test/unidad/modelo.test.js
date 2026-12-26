@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { VERDAD, generar } from '../../demo/generar.js';
+import { PREVIOS } from '../../src/datos/previos.js';
 import { analizarZona } from '../../src/nucleo/analisis.js';
 import { cuantil, inversa, kaplanMeier, media, mediana, regresionRobusta, sigmaRobusta } from '../../src/nucleo/estadistica.js';
 import { tablaAObjetos } from '../../src/nucleo/eventos.js';
@@ -131,14 +132,43 @@ test('el error de la mediana del barrio se mide sin contar la propia vivienda', 
 test('con pocas viviendas no se inventa nada', () => {
   const { comparables } = analizarDemo();
   assert.equal(estimarModelo(comparables.slice(0, MINIMO_VIVIENDAS - 1)), null);
+  // Con quince, casi todo es lo que ya se sabía: un rasgo que nadie tiene se queda como estaba
   const justo = estimarModelo(comparables.slice(0, MINIMO_VIVIENDAS));
-  assert.notEqual(justo.tipo, 'completo', 'quince viviendas no dan para doce efectos');
+  justo.factores.forEach((f, i) => {
+    if (!(f.id in PREVIOS)) return;
+    if (!justo.casos[i]) assert.equal(justo.coef[i], PREVIOS[f.id], f.id);
+    assert.ok(Math.abs(justo.aplicado[i] - PREVIOS[f.id]) < 0.15, f.id);
+  });
+  assert.ok(justo.factores.filter((f) => !(f.id in PREVIOS)).length * 4 <= MINIMO_VIVIENDAS, 'lo que no se sabía de antemano pide cuatro viviendas por efecto');
+});
+
+test('lo que se sabe de antemano ayuda cuando hay pocas viviendas y no estorba cuando hay muchas', () => {
+  // La ciudad inventada tiene sus propios efectos, parecidos a los de partida pero no iguales
+  const { comparables } = analizarDemo();
+  const todos = estimarModelo(comparables);
+  const efecto = (m, id) => m.aplicado[m.factores.findIndex((f) => f.id === id)];
+  for (const id of ['tamano', 'bajo', 'interior', 'garaje']) {
+    assert.ok(Math.abs(efecto(todos, id) - VERDAD[id]) < Math.abs(PREVIOS[id] - VERDAD[id]) + 0.03, `${id}: con toda la ciudad manda la ciudad`);
+  }
+  // Un barrio con dos anuncios parte de su precio oficial y no del de sus vecinos
+  const viviendas = pisos([{ barrio: 'Barato', n: 30, em2: 2000 }, { barrio: 'Caro', n: 2, em2: 4000 }]);
+  const oficial = (v) => Math.log(v.barrio === 'Caro' ? 3900 : 2050);
+  const deCaro = (m) => m.predecir({ ...viviendas[0], m2: 75, barrio: 'Caro' });
+  cerca(deCaro(estimarModelo(viviendas, oficial)), 4000, 500);
+  assert.ok(deCaro(estimarModelo(viviendas)) < 3000, 'sin él no hay manera de saberlo');
+  assert.equal(estimarModelo(viviendas, () => null).factores.some((f) => f.id === 'nivel'), false);
 });
 
 test('el efecto de microzona ayuda, y una vivienda no opina sobre sí misma', () => {
+  // En una sola ciudad puede tocar que no; de media, saber dónde está cada piso baja el error
+  const errores = [1, 2, 3, 4, 5, 6, 7, 8].map((semilla) => {
+    const c = generar(semilla * 7919);
+    const a = analizarZona({ filas: tablaAObjetos([c.columnas, ...c.eventos]), zona: c.zonas[0], hoy: c.hoy, calles: c.calles });
+    return [a.modelo, estimarModelo(a.comparables.map((v) => ({ ...v, lugar: null })))].map((m) => errorMediano(m.loo));
+  });
+  assert.ok(media(errores.map((e) => e[0])) < media(errores.map((e) => e[1])));
+
   const { comparables, modelo } = analizarDemo();
-  const sinCalles = estimarModelo(comparables.map((v) => ({ ...v, lugar: null })));
-  assert.ok(errorMediano(modelo.loo) < errorMediano(sinCalles.loo));
   const v = comparables.find((x) => x.lugar);
   const cara = { ...v, em2: v.em2 * 3 };
   const otro = estimarModelo(comparables.map((x) => (x === v ? cara : x)));

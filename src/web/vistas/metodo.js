@@ -2,6 +2,7 @@ import { ITP_VIGENTE } from '../../datos/comunidades.js';
 import { UMBRALES, juzgar } from '../../nucleo/calidad.js';
 import { MINIMO_VIVIENDAS } from '../../nucleo/modelo.js';
 import { NIVELES } from '../../nucleo/tasacion/valoracion.js';
+import { CIUDAD } from '../ciudad.js';
 import { $, esc, tabla } from '../dom.js';
 import { estado } from '../estado.js';
 import { fijo, num, pct, pctConSigno } from '../formato.js';
@@ -15,6 +16,9 @@ export function pintarMetodo() {
   $('metodo-calidad').innerHTML = calidad();
   $('metodo-factores').innerHTML = factores();
   $('metodo-itp').textContent = ITP_VIGENTE;
+  $('metodo-trimestre').textContent = CIUDAD.trimestre;
+  $('metodo-inmuebles').textContent = num(CIUDAD.calidad.n);
+  $('metodo-error').textContent = pct(CIUDAD.calidad.mdape);
 }
 
 function calidad() {
@@ -45,6 +49,9 @@ function calidad() {
     <p class="nota">Alta: los testigos se parecen mucho entre sí y a la vivienda. Baja: hay pocos o son distintos. El rango dice cuánto se aparta el precio del valor en ocho de cada diez viviendas; cuanto más estrecho, mejor.</p>`;
 }
 
+/** Efectos que no son un sí o un no: el tamaño lleva una curva, y el precio oficial de un barrio, una escala. */
+const APARTE = ['tamano', 'tamano2', 'nivel'];
+
 /** «−12 % a +15 %» */
 const rango = ({ inferior, superior }) => `${pctConSigno(Math.exp(inferior) - 1)} a ${pctConSigno(Math.exp(superior) - 1)}`;
 
@@ -52,12 +59,13 @@ function factores() {
   const { modelo } = estado.analisis || {};
   if (!modelo) return '';
   const nombres = { barrio: 'solo el barrio', tamaño: 'el tamaño y el barrio', completo: 'todas las características' };
+  const efecto = (x) => (x == null ? '–' : pctConSigno(Math.exp(x) - 1));
   const filas = modelo.factores
     .map((f, i) => [f, i])
-    .filter(([f, i]) => i && f.id !== 'tamano' && f.id !== 'tamano2')
-    .map(([f, i]) => [esc(f.nombre), pctConSigno(Math.exp(modelo.coef[i]) - 1), Math.abs(modelo.t[i]) < 2 ? 'No concluyente' : 'Clara', pct(modelo.credibilidad[i])]);
+    .filter(([f, i]) => i && !APARTE.includes(f.id))
+    .map(([f, i]) => [esc(f.nombre), num(modelo.casos[i]), efecto(modelo.esperado[i]), efecto(modelo.aplicado[i])]);
   const probadas = Object.entries(modelo.errorVersiones).map(([k, e]) => `${nombres[k]}, ${pct(e, 1)}`).join('; ');
   return `<p>Se prueban varias versiones y se queda la que menos falla en viviendas que no ha visto. Error mediano de cada una: ${probadas}.</p>
-    ${filas.length ? tabla(['Característica', 'Efecto en €/m²', 'Evidencia', 'Peso que se le da'], filas, '-n-n') : ''}
-    <p class="nota">El tamaño se corrige con una curva. Se añade un efecto de microzona: lo que tienen en común las viviendas de las calles de alrededor. <a href="${DOCUMENTACION}/metodologia.md" target="_blank" rel="noopener noreferrer">Fórmulas y fuentes</a>.</p>`;
+    ${filas.length ? tabla(['Efecto en €/m²', 'Pisos', 'De partida', 'Aquí'], filas, '-nnn') : ''}
+    <p class="nota">«De partida» es lo que vale cada cosa en tres ciudades; los pisos de la zona lo corrigen, más cuantos más hay y más de acuerdo están. El tamaño se corrige con una curva. Se añade un efecto de microzona: lo que tienen en común las viviendas de las calles de alrededor. <a href="${DOCUMENTACION}/metodologia.md" target="_blank" rel="noopener noreferrer">Fórmulas y fuentes</a>.</p>`;
 }

@@ -84,7 +84,7 @@ test('homogeneizar: ida y vuelta se cancelan, y sin diferencias no cambia nada',
   cerca(homogeneizar({ ...a, lugar: null }, { ...gemela, lugar: null }, modelo).total, 1, 1e-12);
   assert.equal(distanciaEntre({ ...a, lugar: null, silencio: 0 }, { ...a, lugar: null, silencio: 0 }), 0.08, 'solo pesa no saber dónde están');
   const peor = { ...a, planta: 0, lugar: null };
-  assert.ok(homogeneizar({ ...a, planta: 3, lugar: null }, peor, modelo).coeficientes.planta > 1, 'un testigo en un bajo se corrige al alza');
+  assert.ok(homogeneizar({ ...a, planta: 3, asc: 1, lugar: null }, peor, modelo).coeficientes.planta > 1, 'un testigo en un bajo se corrige al alza');
 });
 
 test('un testigo con un precio disparatado queda fuera', () => {

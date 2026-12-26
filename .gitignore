@@ -13,3 +13,6 @@ __pycache__/
 # Credenciales de clasp
 .clasp.json
 .clasprc.json
+
+# Datos abiertos de Madrid, que sí van
+!herramientas/madrid/*.csv

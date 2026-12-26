@@ -1,5 +1,5 @@
 /**
- * Radar de vivienda 1.0.0 · recolector para Google Apps Script
+ * Radar de vivienda 1.1.0 · recolector para Google Apps Script
  * https://github.com/royo-cloud/radar-vivienda · Licencia MIT
  *
  * Lee tus alertas inmobiliarias de Gmail con permiso de solo lectura y las apunta
@@ -53,6 +53,9 @@ const COMUNIDADES = {
 /** Tipo vigente en una fecha. */
 const itpEn = ({ itp, cambios = [] }, hoy) => cambios.filter((c) => c.desde <= hoy).reduce((_, c) => c.itp, itp);
 
+/** ITP general de una comunidad en una fecha, por su código del INE. */
+const itpDe = (codigo, hoy) => itpEn(COMUNIDADES[codigo], hoy);
+
 /**
  * Comunidad de una zona, a partir de las calles ya situadas.
  *
@@ -66,7 +69,7 @@ function comunidadDe(calles, hoy) {
   return codigo ? { codigo, ...COMUNIDADES[codigo], itp: itpEn(COMUNIDADES[codigo], hoy) } : null;
 }
 
-return { ITP_VIGENTE, COMUNIDADES, comunidadDe };
+return { ITP_VIGENTE, COMUNIDADES, itpDe, comunidadDe };
 })();
 
 /* ========== src/nucleo/texto.js ========== */
@@ -816,13 +819,13 @@ function leerRasgos(s) {
  * marca, nunca el texto del anuncio, que tiene autor.
  */
 const MARCAS = [
-  { letra: 'R', significado: 'a reformar', re: /para reformar|a reformar|necesita reforma|para actualizar/i },
+  { letra: 'R', significado: 'a reformar', re: /(?:para|a|necesita|precisa|requiere|pendiente de|con necesidad de)\s+(?:una?\s+)?(?:peque[ñn]a\s+|ligera\s+)?(?:reform(?:ar|a\b)|actualizar|rehabilitar)|estado\s+(?:original|de origen)/i },
   { letra: 'O', significado: 'ocupada', re: /okup|ocupad[oa]|sin posesi[óo]n|no se puede visitar|cesi[óo]n de remate/i },
   { letra: 'N', significado: 'nuda propiedad', re: /nuda propiedad/i },
   { letra: 'A', significado: 'alquilada', re: /alquilad[oa]|con inquilino|en rentabilidad|rentabilidad garantizada/i },
   { letra: 'S', significado: 'subasta', re: /subasta/i },
   { letra: 'C', significado: 'obra nueva o cooperativa', re: /cooperativa|proyecto de obra|obra nueva|en construcci[óo]n/i },
-  { letra: 'V', significado: 'reformada', re: /reformad[oa]|a estrenar/i },
+  { letra: 'V', significado: 'reformada', re: /reformad[oa]|a estrenar|reci[ée]n renovad[oa]|reforma\s+(?:integral\s+|total\s+)?(?:reciente|(?:de|en)\s+20\d\d)/i },
 ];
 
 /**

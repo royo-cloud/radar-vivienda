@@ -1,20 +1,28 @@
 import { ULTIMO_NUMERO, portalesCompatibles } from '../../fuentes/catastro.js';
 import { mediana } from '../../nucleo/estadistica.js';
 import { MINIMO_VIVIENDAS } from '../../nucleo/modelo.js';
+import { DIAS_CON_SENAL, HORIZONTE, pronosticar, ritmoDeAltas } from '../../nucleo/prevision.js';
 import { portalPorId } from '../../portales/index.js';
 import { enlaceDeVivienda } from '../../salidas/geojson.js';
 import { anioDe, buscarEdificio, edificioDe, portalesDeLaCalle, sePuedeBuscarEdificio, sePuedenBuscarPortales } from '../catastro.js';
 import { $, esc, etiqueta, tabla } from '../dom.js';
-import { buscarVivienda, emitir, estado, guardar, recalcular } from '../estado.js';
+import { buscarVivienda, emitir, estado, guardar, recalcular, referenciasDe } from '../estado.js';
 import {
-  M2_PATRON, colorDeVivienda, diasEnVenta, eur, eurCorto, eurM2, fecha, miles, nombreDeVivienda, num, pct, pctConSigno, rasgosDeVivienda,
+  M2_PATRON, colorDeVivienda, cuantos, diasEnVenta, eur, eurCorto, eurM2, fecha, miles, nombreDeVivienda, num, pct, pctConSigno, rasgosDeVivienda,
   textoDeSenal, textoDiferencia,
 } from '../formato.js';
 import { graficoConEjes, limites, punto } from '../graficos.js';
+import { historia, textoDeVentana } from './anticipar.js';
 
-/** Ficha de una vivienda: precio, valor, historia, métricas por metro, ubicación y notas. */
+/** Ficha de una vivienda: precio, valor, lo que puede pasar, historia, métricas por metro, ubicación y notas. */
 
 const ESTADOS = ['Me interesa', 'Visitada', 'Descartada'];
+/** Cómo está el piso, después de ver las fotos. */
+const REFORMA = [['', 'Lo que diga el anuncio'], ['R', 'A reformar'], ['N', 'Normal'], ['V', 'Reformado']];
+/** Un vendedor que pide mucho más de lo que vale no llega ahí de una vez. */
+const OFERTA_MINIMA = 0.85;
+/** Dos pisos son de tamaño parecido si se llevan menos de esto. */
+const TAMANO_PARECIDO = 0.2;
 const AVISO = { n: 'Anuncio nuevo', p: 'Cambio de precio', v: 'Visto en un correo', x: 'Ya no está publicada', r: 'Vuelve a publicarse' };
 
 export function pintarFicha() {
@@ -27,7 +35,8 @@ export function pintarFicha() {
     `<p>${esc(v.clase)} en ${esc([v.barrio, v.municipio].filter(Boolean).join(', '))}: ${esc(rasgosDeVivienda(v))}.</p>`,
     `<p class="precio"><b class="grande">${eur(v.precio)}</b> ${v.em2 ? eurM2(v.em2) : ''}</p>`,
     bloqueDeValor(v),
-    v.senales.length ? `<p><b>Margen para negociar:</b> ${v.senales.map((s) => esc(textoDeSenal(s))).join('; ')}.</p>` : '',
+    bloqueDePronostico(v),
+    bloqueDeNegociacion(v),
     '<h3>Precio pedido</h3><svg id="ficha-grafico" class="grafico bajo" role="img" aria-label="Evolución del precio pedido"></svg>',
     tablaPorMetro(v),
     datosDelAnuncio(v),
@@ -43,6 +52,7 @@ export function pintarFicha() {
 
   $('ficha-cerrar').onclick = () => emitir('cerrar');
   $('nota-guardar').onclick = () => guardarNota(v);
+  if ($('ficha-estado')) $('ficha-estado').onchange = (e) => ponerEstado(v, e.target.value);
   if ($('ficha-tasar')) $('ficha-tasar').onclick = () => emitir('tasar', v.clave);
   if ($('ficha-catastro')) $('ficha-catastro').onclick = () => preguntarAlCatastro(v, 'ficha-catastro', (avisar) => portalesDeLaCalle(v, avisar), (r) => tablaDePortales(v, r));
   if ($('ficha-edificio')) $('ficha-edificio').onclick = () => preguntarAlCatastro(v, 'ficha-edificio', () => buscarEdificio(v), (r) => resumenDelEdificio(v, r));
@@ -56,9 +66,74 @@ function bloqueDeValor(v) {
   }
   const { em2, minimo, maximo, nivel } = v.valor;
   const aviso = v.sospechosa ? `<p>${etiqueta('Revisar', true)} Una diferencia tan grande suele esconder algo: ocupación, nuda propiedad, subasta o una errata.</p>` : '';
+  const oficial = nivel === 'orientativa';
+  const porQue = oficial ? 'Por el precio oficial de su barrio' : 'Por lo que se pide en la zona';
+  const faltan = MINIMO_VIVIENDAS - estado.analisis.comparables.length;
+  const reforma = (estado.datos.notas[v.clave] || {}).reforma || '';
   return `<div class="valor"><p class="dif"><i style="background:${colorDeVivienda(v)}"></i>${esc(textoDiferencia(v))}${v.sospechosa ? '' : v.diferencia < 0 || v.diferencia >= 0.02 ? ' de su valor' : ''}</p>
-    <p>Por lo que se pide en la zona, vale unos <b>${miles(em2 * v.m2)}</b>: entre ${miles(minimo * v.m2)} y ${miles(maximo * v.m2)}, con fiabilidad ${nivel}.</p>${aviso}
-    <button id="ficha-tasar">Ver los testigos y el cálculo</button></div>`;
+    <p>${porQue}, vale unos <b>${miles(em2 * v.m2)}</b>: entre ${miles(minimo * v.m2)} y ${miles(maximo * v.m2)}${oficial ? '' : `, con fiabilidad ${nivel}`}.${
+      oficial ? ` Solo orienta: cuando haya ${cuantos(faltan, 'piso', 'pisos')} más se comparará con sus vecinos.` : ''
+    }</p>${aviso}
+    <label>¿Cómo está? Una reforma cambia el valor<select id="ficha-estado">${REFORMA.map(([k, nombre]) => `<option value="${k}"${k === reforma ? ' selected' : ''}>${nombre}</option>`).join('')}</select></label>
+    <div class="acciones"><button id="ficha-tasar">Ver ${oficial ? '' : 'los testigos y '}el cálculo</button></div></div>`;
+}
+
+/** El valor depende de cómo está el piso, y eso solo se ve en las fotos. */
+async function ponerEstado(v, reforma) {
+  estado.datos.notas[v.clave] = { ...(estado.datos.notas[v.clave] || {}), reforma };
+  recalcular();
+  if ($('ficha-estado')) $('ficha-estado').focus({ preventScroll: true });
+  await guardar('notas', v.clave);
+}
+
+/** Lo que el histórico permite anticipar de esta vivienda. */
+function bloqueDePronostico(v) {
+  if (v.exclusion) return '';
+  const p = pronosticar(v, estado.analisis.prevision);
+  if (!p) return `<h3>Qué puede pasar</h3><p>Se retiró el ${fecha(v.fin, estado.hoy)}. ${vueltas()}</p>`;
+  const cuando = textoDeVentana(p);
+  const partes = [
+    `<b>Baja en ${HORIZONTE} días: ${pct(p.probabilidad)}.</b> ${historia(p)}${cuando ? `; lo más fácil es que se mueva ${cuando}` : ''}. Con una rebaja como las de la zona se quedaría en ${miles(p.precio)}.`,
+    `Que se retire antes: ${pct(p.seVa)}.${v.silencio > DIAS_CON_SENAL ? ` Lleva ${cuantos(v.silencio, 'día')} sin dar señales: puede que ya no esté.` : ''}`,
+  ];
+  const otros = parecidosYMejores(v);
+  if (otros) partes.push(otros);
+  return `<h3>Qué puede pasar</h3>${partes.map((x) => `<p>${x}</p>`).join('')}`;
+}
+
+/** Cada cuánto sale uno de su tamaño con tanto descuento o más: si es a menudo, no hay prisa. */
+function parecidosYMejores(v) {
+  if (!v.valor || v.sospechosa || v.diferencia > -0.05) return '';
+  const { comparables, hoy } = estado.analisis;
+  const r = ritmoDeAltas(comparables, hoy, (x) =>
+    x !== v && Boolean(x.valor) && !x.sospechosa && Math.abs(x.m2 / v.m2 - 1) <= TAMANO_PARECIDO && x.precioInicial / (x.valor.em2 * x.m2) - 1 <= v.diferencia);
+  if (!r) return '';
+  if (!r.n) return `En ${cuantos(r.observado, 'día')} de histórico no ha salido otro de su tamaño a tan buen precio.`;
+  return `De su tamaño y a tan buen precio ${r.n === 1 ? 'solo ha salido otro' : `han salido otros ${num(r.n)}`} en ${cuantos(r.observado, 'día')}.`;
+}
+
+/** Cuántas de las retiradas vuelven a anunciarse. */
+function vueltas() {
+  const retiradas = estado.analisis.comparables.filter((v) => v.eventos.some((e) => e.t === 'x'));
+  const vuelven = retiradas.filter((v) => !v.retirada).length;
+  return retiradas.length < 10 ? '' : `De ${num(retiradas.length)} retiradas que se han visto, ${num(vuelven)} volvieron a salir.`;
+}
+
+/** De lo que piden a lo que se acaba pagando por uno así. Son cuentas, no un consejo. */
+function bloqueDeNegociacion(v) {
+  if (!v.valor || v.sospechosa || v.retirada) return '';
+  const { negociacion } = referenciasDe(estado.zona);
+  const cierre = v.valor.em2 * v.m2 * (1 - negociacion);
+  const apertura = 2 * cierre - v.precio;
+  const base = `Por uno así se acaba pagando sobre <b>${miles(cierre)}</b>: su valor, menos el ${pct(negociacion, 1)} que se rebaja de media al negociar.`;
+  const resto =
+    cierre >= v.precio
+      ? 'Ya piden menos: queda poco que rascar.'
+      : apertura >= v.precio * OFERTA_MINIMA
+        ? `Si se parte la diferencia, para llegar ahí hay que empezar en ${miles(apertura)}.`
+        : `Está un ${pct(1 - cierre / v.precio)} por debajo de lo que piden, más de lo que casi nadie rebaja de una vez.`;
+  const aFavor = v.senales.length ? `<p>A favor del comprador: ${v.senales.map((s) => esc(textoDeSenal(s))).join('; ')}.</p>` : '';
+  return `<h3>Para negociar</h3><p>${base} ${resto}</p>${aFavor}`;
 }
 
 /** Lo único de la ficha que depende del ancho. */
@@ -209,7 +284,7 @@ function bloqueDeNotas(nota) {
 
 async function guardarNota(v) {
   const anterior = estado.datos.notas[v.clave] || {};
-  const nota = { estado: $('nota-estado').value, portal: Number($('nota-portal').value) || null, texto: $('nota-texto').value.trim() };
+  const nota = { ...anterior, estado: $('nota-estado').value, portal: Number($('nota-portal').value) || null, texto: $('nota-texto').value.trim() };
   estado.datos.notas[v.clave] = nota;
   $('nota-mensaje').textContent = 'Guardando…';
   const resultado = await guardar('notas', v.clave);

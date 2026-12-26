@@ -9,11 +9,12 @@ import { escaparHtml } from '../nucleo/texto.js';
  * @param {import('../nucleo/tipos.js').Valoracion|null} valor
  * @returns {{titulo: string, texto: string}[]}
  */
-export function advertencias(vivienda, valor, { esManual = false } = {}) {
+export function advertencias(vivienda, valor, { esManual = false, sinTestigos = false } = {}) {
   const lista = [];
   const anadir = (condicion, titulo, texto) => condicion && lista.push({ titulo, texto });
   const testigos = valor && valor.comparacion ? valor.comparacion.validos : 0;
-  anadir(testigos < TESTIGOS_MINIMOS, 'Pocos testigos', `Una tasación exige al menos ${TESTIGOS_MINIMOS} (ECO, art. 21); aquí los válidos son ${testigos}.`);
+  anadir(sinTestigos, 'Sin testigos', `Sale del precio del barrio, no de pisos concretos. Una tasación compara con al menos ${TESTIGOS_MINIMOS} (ECO, art. 21).`);
+  anadir(!sinTestigos && testigos < TESTIGOS_MINIMOS, 'Pocos testigos', `Una tasación exige al menos ${TESTIGOS_MINIMOS} (ECO, art. 21); aquí los válidos son ${testigos}.`);
   anadir(valor && valor.nivel === 'baja', 'Fiabilidad baja', 'La vivienda se parece poco a las que hay en venta. Toma el rango, no el valor central.');
   anadir(/O/.test(vivienda.marcas || ''), 'Ocupada', 'El anuncio lo da a entender. Sin posesión, el valor de comparación no sirve.');
   anadir(/A/.test(vivienda.marcas || ''), 'Alquilada', 'Una tasación se condiciona a ver el contrato y se limita por la renta (ECO, arts. 10 y 45).');
@@ -47,16 +48,16 @@ export function informeHtml(d) {
   thead th{font-weight:600;color:#56625c}.datos th{width:52mm;font-weight:400;color:#56625c}.testigos{font-size:8.5pt}.testigos td+td,.testigos th+th{text-align:right}.testigos .fuera{color:#8d9691;text-decoration:line-through}
   tr{break-inside:avoid}footer{margin-top:7mm;font-size:9pt;color:#56625c}
   .marca{font-size:8.5pt;color:#7d1a20;text-align:center;margin:0}@media screen{.marca{display:none}}@media print{body{padding-bottom:12mm}.marca{position:fixed;bottom:0;left:0;right:0}}</style></head><body>
-  <p class="no-oficial">Estimación orientativa hecha con precios de anuncio. No es una tasación oficial (Orden ECO/805/2003), no la firma un tasador y no sirve para pedir una hipoteca.</p>
+  <p class="no-oficial">Estimación orientativa hecha con ${e(d.origen)}. No es una tasación oficial (Orden ECO/805/2003), no la firma un tasador y no sirve para pedir una hipoteca.</p>
   <h1>${e(d.titulo)}</h1><p>${e(d.subtitulo)}</p>
   <h2>Valor estimado</h2><p class="valor">${e(d.valor)}</p><p>${e(d.rango)}</p>
   <h2>La vivienda</h2><table class="datos">${filas(d.vivienda)}</table>
-  <h2>Testigos y homogeneización</h2><p>${e(d.explicacion)}</p>
+  <h2>${e(d.apartado)}</h2><p>${e(d.explicacion)}</p>
   <table class="testigos"><thead><tr>${d.columnas.map((c) => `<th>${e(c)}</th>`).join('')}</tr></thead><tbody>${d.testigos
     .map((t) => `<tr${t.anormal ? ' class="fuera"' : ''}>${t.celdas.map((c) => `<td>${e(c)}</td>`).join('')}</tr>`)
     .join('')}</tbody></table>
   <h2>Contraste con otros métodos</h2><table class="datos">${filas(d.metodos)}</table>
   <h2>Qué comprobar</h2><table class="datos">${filas(d.advertencias)}</table>
   <h2>Calidad del modelo en esta zona</h2><table class="datos">${filas(d.calidad)}</table>
-  <footer>${e(d.pie)}</footer><p class="marca">Estimación orientativa con precios de anuncio. No es una tasación oficial.</p></body></html>`;
+  <footer>${e(d.pie)}</footer><p class="marca">Estimación orientativa con ${e(d.origen)}. No es una tasación oficial.</p></body></html>`;
 }

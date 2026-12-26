@@ -3,14 +3,15 @@ message: Si usas este programa en un trabajo, puedes citarlo así.
 title: Radar de vivienda
 abstract: >-
   Convierte las alertas inmobiliarias del correo en un histórico privado de
-  precios y valora cada vivienda por comparación y por regresión.
+  precios, valora cada vivienda por comparación y por regresión, y anticipa
+  las rebajas con un modelo de frecuencia y tamaño.
 type: software
 authors:
   - name: royo-cloud
 repository-code: https://github.com/royo-cloud/radar-vivienda
 license: MIT
-version: 1.0.0
-date-released: 2026-12-25
+version: 1.1.0
+date-released: 2026-12-27
 keywords:
   - vivienda
   - tasación

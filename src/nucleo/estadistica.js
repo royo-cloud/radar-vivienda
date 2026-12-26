@@ -52,16 +52,19 @@ export function inversa(matriz) {
 /**
  * Regresión lineal con penalización ridge (la primera columna, la base, no se
  * penaliza) y pesos de Huber, para que un anuncio absurdo no mueva la recta.
+ * `lambda` puede ser una para todas las columnas o una por columna.
  *
  * Devuelve también el residuo «dejando uno fuera» de cada observación: el error
  * que habría tenido el modelo si no hubiera visto esa vivienda.
  *
  * @param {number[][]} X filas de variables; la primera columna debe ser 1
  * @param {number[]} y respuesta
+ * @param {{lambda?: number|number[], iteraciones?: number}} [opciones]
  */
 export function regresionRobusta(X, y, { lambda = 1, iteraciones = 25 } = {}) {
   const n = X.length;
   const k = X[0].length;
+  const penalizacion = Array.isArray(lambda) ? lambda : new Array(k).fill(lambda);
   let pesos = y.map(() => 1);
   let coef;
   let residuos;
@@ -78,7 +81,7 @@ export function regresionRobusta(X, y, { lambda = 1, iteraciones = 25 } = {}) {
         for (let j = 0; j < k; j++) XtX[i][j] += wx * X[l][j];
       }
     }
-    for (let i = 1; i < k; i++) XtX[i][i] += lambda;
+    for (let i = 1; i < k; i++) XtX[i][i] += penalizacion[i];
     inv = inversa(XtX);
     coef = inv.map((fila) => fila.reduce((s, a, i) => s + a * Xty[i], 0));
     residuos = X.map((x, l) => y[l] - x.reduce((s, a, i) => s + a * coef[i], 0));
@@ -96,6 +99,39 @@ export function regresionRobusta(X, y, { lambda = 1, iteraciones = 25 } = {}) {
   const varianza = ((sumaCuadrados / sumaPesos) * n) / Math.max(1, n - k);
   const t = coef.map((b, i) => b / Math.sqrt(inv[i][i] * varianza));
   return { coef, residuos, loo, t, sigma: Math.sqrt(varianza), pesos };
+}
+
+/**
+ * Regresión de Poisson para frecuencias, con lo que se sabe de antemano: cada coeficiente
+ * tiene un valor esperado y un peso, en número de sucesos. Sin sucesos da lo esperado.
+ *
+ * @param {{x: number[], expuesto: number, sucesos: number}[]} filas
+ * @param {number[]} esperado logaritmos; el primero es el de la frecuencia base
+ * @param {number[]} peso
+ */
+export function poissonConPrevio(filas, esperado, peso) {
+  const k = esperado.length;
+  let coef = esperado.slice();
+  let inv;
+  for (let vuelta = 0; vuelta < 60; vuelta++) {
+    const informacion = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (__, j) => (i === j ? peso[i] : 0)));
+    const gradiente = coef.map((b, i) => peso[i] * (esperado[i] - b));
+    for (const { x, expuesto, sucesos } of filas) {
+      const mu = expuesto * Math.exp(x.reduce((s, q, i) => s + q * coef[i], 0));
+      for (let i = 0; i < k; i++) {
+        if (!x[i]) continue;
+        gradiente[i] += x[i] * (sucesos - mu);
+        for (let j = 0; j < k; j++) informacion[i][j] += mu * x[i] * x[j];
+      }
+    }
+    inv = inversa(informacion);
+    // Un paso muy largo se acorta: la exponencial se desbocaría
+    const paso = inv.map((fila) => fila.reduce((s, q, i) => s + q * gradiente[i], 0));
+    const mayor = Math.max(...paso.map(Math.abs));
+    coef = coef.map((b, i) => b + paso[i] * Math.min(1, 1 / mayor));
+    if (mayor < 1e-10) break;
+  }
+  return { coef, error: inv.map((fila, i) => Math.sqrt(fila[i])) };
 }
 
 /**

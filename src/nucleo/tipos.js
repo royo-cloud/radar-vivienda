@@ -135,8 +135,11 @@
  * @property {number} n
  * @property {Factor[]} factores
  * @property {number[]} coef sobre el logaritmo del €/m²
- * @property {number[]} t
- * @property {number[]} credibilidad entre 0 y 1
+ * @property {(number|null)[]} esperado lo que se esperaba de cada factor antes de ver la zona; null si no se sabía nada
+ * @property {number[]} casos viviendas con cada rasgo
+ * @property {number[]} t del desvío sobre lo esperado
+ * @property {number[]} credibilidad del desvío, entre 0 y 1
+ * @property {number[]} aplicado coeficiente con el que se corrigen los testigos
  * @property {number[]} loo error de cada vivienda cuando el modelo no la ha visto
  * @property {Record<string, number>} errorVersiones
  * @property {number} errorMedianaBarrio
@@ -172,9 +175,41 @@
  * @property {number} em2
  * @property {number} minimo
  * @property {number} maximo
- * @property {'alta'|'media'|'baja'|string} nivel
+ * @property {'alta'|'media'|'baja'|string} nivel «orientativa» si no sale de comparar anuncios
  * @property {Comparacion|null} comparacion
  * @property {number} regresion
+ */
+
+/**
+ * @typedef {object} Prevision frecuencia y tamaño de las rebajas de una zona
+ * @property {string} hoy
+ * @property {{expuesto: number, rebajas: number}[][]} celdas por tramo y rebajas previas
+ * @property {number} rebajas las que se han visto
+ * @property {number} expuesto días de venta, descontando los que es probable que ya no lo estuviera
+ * @property {Record<string, {factor: number, partida: number, error: number}>} efectos
+ * @property {(quieto: number, previas: number) => number} tasa rebajas al día
+ * @property {{n: number, media: number, bajo: number|null, alto: number|null}} tamano en tanto por uno
+ */
+
+/**
+ * @typedef {object} Pronostico de una vivienda, a 30 días
+ * @property {number} probabilidad de que baje, si sigue en venta
+ * @property {number} quieto días que lleva con el mismo precio
+ * @property {number} previas rebajas que ya ha hecho
+ * @property {number} sigue probabilidad de que hoy siga en venta
+ * @property {number} seVa probabilidad de que se retire en el plazo
+ * @property {number} precio en el que se quedaría con una rebaja media
+ * @property {number} ahorro medio por esperar
+ * @property {{desde: string, hasta: string}|null} ventana cuándo es más fácil que baje
+ */
+
+/**
+ * @typedef {object} Prueba pronósticos hechos con lo que se sabía en el pasado
+ * @property {number} fechas
+ * @property {number} n
+ * @property {number} previsto
+ * @property {number} real
+ * @property {{nombre: string, n: number, previsto: number, real: number}[]} grupos
  */
 
 /**
@@ -184,7 +219,9 @@
  * @property {string} valor
  * @property {string} rango
  * @property {[string, string][]} vivienda
+ * @property {string} apartado título de la tabla que explica el valor
  * @property {string} explicacion
+ * @property {string} origen con qué está hecho: «precios de anuncio»
  * @property {string[]} columnas
  * @property {{anormal: boolean, celdas: string[]}[]} testigos
  * @property {[string, string][]} metodos

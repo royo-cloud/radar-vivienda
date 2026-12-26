@@ -55,13 +55,13 @@ function notaria() {
   const filas = [{ nombre: 'Lo que se pide', valor: c.oferta }];
   if (c.ofertaIgualada) filas.push({ nombre: `Lo mismo, a ${N.superficie} m²`, valor: c.ofertaIgualada });
   if (c.notariaHoy) filas.push({ nombre: 'Escriturado, a precios de hoy', valor: c.notariaHoy, color: verde });
-  filas.push({ nombre: 'Escriturado, media de 12 meses', valor: N.em2, color: verde });
+  filas.push({ nombre: N.fuente === 'INE' ? `Escriturado, media de ${N.fecha.slice(0, 4)}` : 'Escriturado, media de 12 meses', valor: N.em2, color: verde });
   if (municipio) filas.push({ nombre: `Escriturado en ${esc(municipio.ambito)}`, valor: Number(municipio.em2), color: 'var(--n0)' });
   const igualando = [c.ofertaIgualada && 'el tamaño', c.notariaHoy && 'la fecha'].filter(Boolean).join(' y ');
   return `<h3>Del anuncio a la notaría</h3>
-    <p class="nota">€/m² medio de lo anunciado en la zona y de lo vendido ante notario: ${esc(N.ambito)}, ${esc(`${N.tipo}, ${N.construccion}`.toLowerCase())}${N.ventas ? `, ${cuantos(Number(N.ventas), 'venta')}` : ''}${N.estimado === 'sí' ? ', valor estimado por el Notariado' : ''}.</p>
+    <p class="nota">€/m² medio de lo anunciado en la zona y de lo vendido ante notario: ${esc(N.ambito)}, ${N.fuente === 'INE' ? 'pisos de todo tipo, según el INE' : esc(`${N.tipo}, ${N.construccion}`.toLowerCase())}${N.ventas ? `, ${cuantos(Number(N.ventas), 'venta')}` : ''}${N.estimado === 'sí' ? ', valor estimado por el Notariado' : ''}.</p>
     ${barras(filas)}
-    <p>Lo escriturado está un <b>${pct(Math.abs(c.brecha))} por ${c.brecha < 0 ? 'debajo' : 'encima'}</b> de lo anunciado${igualando ? `; igualando ${igualando}, un <b>${pct(Math.abs(c.brechaNeta))}</b>` : ''}. No todo es negociación: el Notariado mide sin elementos comunes, y lo que se vende no es igual que lo que se anuncia.</p>`;
+    <p>Lo escriturado está un <b>${pct(Math.abs(c.brecha))} por ${c.brecha < 0 ? 'debajo' : 'encima'}</b> de lo anunciado${igualando ? `; igualando ${igualando}, un <b>${pct(Math.abs(c.brechaNeta))}</b>` : ''}. No todo es negociación: ${N.fuente === 'INE' ? 'cada fuente mide los metros a su manera' : 'el Notariado mide sin elementos comunes'}, y lo que se vende no es igual que lo que se anuncia.</p>`;
 }
 
 function pintarMeses(comparables) {
@@ -114,7 +114,14 @@ function pintarRebajas() {
     );
   });
   $('mercado-rebajas-tabla').innerHTML = tabla(['Días desde el alta', 'Han bajado'], [15, 30, 60, 90, 120, 180].filter((d) => d <= maximo).map((d) => [d, pct(rebaja.en(d))]), '-n') +
-    `<p class="nota">Viviendas vistas desde su alta: ${num(rebaja.n)}; con rebaja, ${num(rebaja.sucesos)}. Las que no han bajado cuentan hasta hoy (Kaplan-Meier).</p>`;
+    `<p class="nota">Viviendas vistas desde su alta: ${num(rebaja.n)}; con rebaja, ${num(rebaja.sucesos)}. Las que no han bajado cuentan hasta hoy (Kaplan-Meier). Descontando las que ya no estarán en venta, a los 90 días sería un ${pct(aLosNoventa())}.</p>`;
+}
+
+/** Lo mismo con el modelo de los pronósticos, que no cuenta como quieta a la que se vende sin avisar. */
+function aLosNoventa() {
+  let acumulada = 0;
+  for (let d = 0; d < 90; d++) acumulada += estado.analisis.prevision.tasa(d, 0);
+  return 1 - Math.exp(-acumulada);
 }
 
 function pintarDispersion(comparables, barrios) {

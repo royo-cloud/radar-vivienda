@@ -38,13 +38,13 @@ export function leerRasgos(s) {
  * marca, nunca el texto del anuncio, que tiene autor.
  */
 export const MARCAS = [
-  { letra: 'R', significado: 'a reformar', re: /para reformar|a reformar|necesita reforma|para actualizar/i },
+  { letra: 'R', significado: 'a reformar', re: /(?:para|a|necesita|precisa|requiere|pendiente de|con necesidad de)\s+(?:una?\s+)?(?:peque[ñn]a\s+|ligera\s+)?(?:reform(?:ar|a\b)|actualizar|rehabilitar)|estado\s+(?:original|de origen)/i },
   { letra: 'O', significado: 'ocupada', re: /okup|ocupad[oa]|sin posesi[óo]n|no se puede visitar|cesi[óo]n de remate/i },
   { letra: 'N', significado: 'nuda propiedad', re: /nuda propiedad/i },
   { letra: 'A', significado: 'alquilada', re: /alquilad[oa]|con inquilino|en rentabilidad|rentabilidad garantizada/i },
   { letra: 'S', significado: 'subasta', re: /subasta/i },
   { letra: 'C', significado: 'obra nueva o cooperativa', re: /cooperativa|proyecto de obra|obra nueva|en construcci[óo]n/i },
-  { letra: 'V', significado: 'reformada', re: /reformad[oa]|a estrenar/i },
+  { letra: 'V', significado: 'reformada', re: /reformad[oa]|a estrenar|reci[ée]n renovad[oa]|reforma\s+(?:integral\s+|total\s+)?(?:reciente|(?:de|en)\s+20\d\d)/i },
 ];
 
 /**

@@ -12,6 +12,34 @@ Todo lo que el Radar consulta fuera de tu correo, qué se le envía y con qué p
 
 Las consultas van despacio, con una pausa entre una y otra, y nunca se repiten para lo que ya se sabe.
 
+## Datos que van dentro
+
+No se consultan: viajan con el programa, y por eso las pestañas Barrios y Tasar funcionan sin conexión.
+
+| Datos | Para qué | De quién son | Licencia |
+| --- | --- | --- | --- |
+| [Indicadores Urbanos][urbanos], edición 2026 | Precio escriturado por m² de 2018 a 2025, precio medio, alquiler y renta de cada barrio de Madrid | INE | CC BY 4.0 |
+| [Índice de precios de vivienda de segunda mano][ipvcm], base 2025 | Precio e índice de cada distrito, tercer trimestre de 2026 | Instituto de Estadística de la Comunidad de Madrid | Reutilización libre citando la fuente y la fecha |
+| [idealista18][idealista18] | Lo que cambia el precio cada rasgo en Madrid, Barcelona y Valencia, el piso medio de cada barrio de Madrid y su contorno | Rey-Blanco, Arbués, López y Páez, [2024][articulo18] | [ODbL 1.0][odbl] |
+
+- `src/datos/madrid.js` mezcla las tres. Por la última se distribuye con la ODbL 1.0, y no con la licencia MIT del programa.
+- `src/datos/previos.js` son diez medias calculadas con idealista18, que se cita aquí y en el archivo.
+- Consultados el 26 de diciembre de 2026. Cómo se renuevan: [`herramientas/madrid`](../herramientas/madrid/LEEME.md).
+
+idealista18 es una base de datos académica con los anuncios de 2018, que idealista cedió a sus autores con la situación y el precio ligeramente alterados. De aquel año solo se toma **cuánto se diferencian** unos pisos de otros; el nivel de precios es el oficial, y el de hoy. Ninguna de estas entidades participa en el proyecto ni lo respalda.
+
+## Cómo se mueve la oferta
+
+De aquí parten los [pronósticos](metodologia.md#8-anticipar) mientras el histórico tiene pocas rebajas. Son cifras que idealista publica cada trimestre y recoge la prensa.
+
+| Dato | Valor | De dónde sale |
+| --- | --- | --- |
+| Anuncios que bajan de precio en un trimestre, Madrid | 20, 24 y 16 % en los tres primeros de 2026 | idealista/news: [primero][rebaja1], [segundo][rebaja2]; [elEconomista][rebaja3], tercero |
+| Lo mismo, Barcelona | 21, 23 y 15 % | Las mismas |
+| Lo mismo, España | 14, 16 y 11 % | Las mismas |
+| Lo que baja el que baja | Del 6 al 7 % del precio de salida | Las mismas |
+| Días hasta venderse, tercer trimestre de 2026, España | 8 % en menos de una semana, 18 % hasta el mes, 25 % hasta los tres meses, 38 % hasta el año, 11 % más | [idealista/news][duracion] |
+
 ## Detalles que conviene saber
 
 **CartoCiudad** responde con lo más parecido aunque no sea lo que se pide: a «Pino» puede contestar «Vino». Por eso solo se acepta una calle si su nombre coincide entero, en cualquiera de las lenguas del país.
@@ -65,6 +93,15 @@ Tipo general para vivienda usada, sin bonificaciones, comprobado en diciembre de
 
 Si ha cambiado el de la tuya, corrígelo en `src/datos/comunidades.js` y [mándalo](../CONTRIBUTING.md).
 
+[urbanos]: https://www.ine.es/jaxiT3/Tabla.htm?t=69337
+[ipvcm]: https://web.comunidad.madrid/iestadis/fijas/coyuntu/economicos/descarga/indice_precios_vivienda_segunda_mano_nt.pdf
+[idealista18]: https://github.com/paezha/idealista18
+[articulo18]: https://doi.org/10.1177/23998083241242844
+[odbl]: https://opendatacommons.org/licenses/odbl/1-0/
+[rebaja1]: https://www.idealista.com/news/node/898937
+[rebaja2]: https://www.idealista.com/news/boletines/web/915584
+[rebaja3]: https://www.eleconomista.es/vivienda-inmobiliario/noticias/14034644/12/26/una-de-cada-diez-viviendas-a-la-venta-rebaja-su-precio-con-un-descuento-medio-de-casi-28000-euros.html
+[duracion]: https://www.idealista.com/en/news/node/926358
 [cartociudad]: https://www.cartociudad.es
 [ign]: https://www.ign.es
 [catastro]: https://www.catastro.hacienda.gob.es/ayuda/servicios_web.htm

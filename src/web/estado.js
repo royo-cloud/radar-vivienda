@@ -1,8 +1,9 @@
 import { analizarZona, relativizar } from '../nucleo/analisis.js';
-import { comunidadDe } from '../datos/comunidades.js';
+import { comunidadDe, itpDe } from '../datos/comunidades.js';
 import { REFERENCIAS_POR_DEFECTO } from '../datos/referencias.js';
 import { identificador } from '../nucleo/texto.js';
 import { zonaDeFila } from '../nucleo/zonas.js';
+import { CIUDAD, nivelOficial, referenciasOficiales, valorOficial } from './ciudad.js';
 
 /**
  * Estado de la aplicación y sus cambios. Las vistas no se llaman entre sí: se
@@ -18,6 +19,8 @@ export const estado = {
   analisis: null,
   /** Clave de la vivienda abierta en el mapa. */
   abierta: null,
+  /** Barrio de la ciudad abierto en «Barrios», por su identificador. */
+  barrio: null,
   vista: 'mapa',
 };
 
@@ -36,29 +39,49 @@ export function datosVacios() {
 
 const deLaZona = (filas, zona, zonas) => filas.filter((f) => zonaDeFila(f, zonas) === zona);
 
+const sinVacios = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== '' && v != null));
+
 /** Datos externos de la zona: los que ha escrito el usuario sobre los de partida. */
 export function referenciasDe(zona) {
   const { datos } = estado;
   const calles = deLaZona(datos.calles, zona, datos.zonas);
   const comunidad = comunidadDe(calles, estado.hoy);
-  const propias = Object.fromEntries(Object.entries(datos.referencias[zona.id] || {}).filter(([, v]) => v !== '' && v != null));
+  const propias = sinVacios(datos.referencias[zona.id]);
+  const oficiales = referenciasOficiales(zona);
   const automaticas = datos.notariado.filter((n) => Number(n.em2) > 0 && identificador(n.zona) === zona.id);
-  const notariado = automaticas.concat(propias.notariado || []);
+  const apuntados = automaticas.concat(propias.notariado || []);
+  // Lo que haya traído o escrito el usuario es de su código postal: manda sobre el dato del barrio
+  const notariado = apuntados.length ? apuntados : oficiales.notariado || [];
   const deLaComunidad = comunidad ? { itp: comunidad.itp, ipv: datos.indices[comunidad.codigo] } : {};
-  return { ...REFERENCIAS_POR_DEFECTO, ...deLaComunidad, comunidad, ...propias, notariado };
+  return { ...REFERENCIAS_POR_DEFECTO, ...oficiales, ...deLaComunidad, comunidad, ...propias, notariado };
 }
+
+/** Lo mismo para un barrio de la ciudad. Los costes que el usuario ha puesto en su zona valen también aquí. */
+export function referenciasDelBarrio(barrio) {
+  const deSuZona = estado.zona && !estado.ejemplo ? sinVacios(estado.datos.referencias[estado.zona.id]) : {};
+  const costes = Object.fromEntries(['negociacion', 'gastos', 'itp', 'interes', 'anios', 'reforma'].filter((k) => deSuZona[k] != null).map((k) => [k, deSuZona[k]]));
+  const itp = itpDe(CIUDAD.comunidad, estado.hoy);
+  return { ...REFERENCIAS_POR_DEFECTO, itp, ipv: estado.datos.indices[CIUDAD.comunidad], ...costes, alquiler: barrio.alquiler, renta: barrio.renta };
+}
+
+/** Un dato de las notas del usuario, por vivienda; sin las que no lo tienen. */
+const deLasNotas = (dato) => Object.fromEntries(Object.entries(estado.datos.notas).map(([k, n]) => [k, n && dato(n)]).filter(([, x]) => x));
 
 function analizar() {
   const { datos, zona, hoy } = estado;
   const filas = deLaZona(datos.eventos, zona, datos.zonas);
+  const referencias = referenciasDe(zona);
   estado.analisis = analizarZona({
     filas,
     zona,
     hoy,
     calles: deLaZona(datos.calles, zona, datos.zonas),
     poligonos: datos.poligonos[zona.id] || [],
-    referencias: referenciasDe(zona),
-    portales: Object.fromEntries(Object.entries(datos.notas).filter(([, n]) => n && n.portal).map(([k, n]) => [k, Number(n.portal)])),
+    referencias,
+    valorDeFuera: (v) => valorOficial(v, zona.municipio, referencias.negociacion),
+    nivelDe: (v) => nivelOficial(v, zona.municipio),
+    portales: deLasNotas((n) => Number(n.portal)),
+    estados: deLasNotas((n) => n.reforma),
   });
 }
 
@@ -70,8 +93,9 @@ export function recalcular() {
 
 /** Han cambiado solo los datos externos de la zona: las viviendas y sus valores son los mismos. */
 export function actualizarReferencias() {
+  if (!estado.analisis.modelo) return recalcular(); // sin modelo propio, el valor depende de ellos
   estado.analisis = relativizar(estado.analisis, referenciasDe(estado.zona));
-  emitir('analisis', estado.analisis);
+  return emitir('analisis', estado.analisis);
 }
 
 export function elegirZona(id) {

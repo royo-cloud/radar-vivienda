@@ -7,9 +7,11 @@ flowchart LR
     portales["Portales<br>leen cada correo"] --> historico["Histórico<br>avisos"]
     historico --> viviendas["Viviendas<br>anuncios agrupados"]
     viviendas --> valoracion["Valoración<br>testigos y regresión"]
+    viviendas --> prevision["Previsión<br>frecuencia y tamaño de las rebajas"]
     fuentes["Fuentes<br>IGN, INE, Catastro, Notariado"] -.-> valoracion
+    abiertos["Datos de dentro<br>lo que se sabe de antemano"] -.-> valoracion & prevision
   end
-  valoracion --> app["Aplicación<br>mapa, mercado, tasación"]
+  valoracion & prevision --> app["Aplicación<br>pronósticos, mapa, mercado, tasación"]
   valoracion --> salidas["GeoLibre, GeoJSON,<br>CSV, informe"]
 ```
 
@@ -17,15 +19,16 @@ El cálculo es uno solo y corre igual en el navegador y en Node. En Google Apps 
 
 | Carpeta | Qué hay | Qué no puede hacer |
 | --- | --- | --- |
-| `src/nucleo` | Histórico, viviendas, modelo, tasación, métricas | Tocar el navegador, Node, Google o la red |
+| `src/nucleo` | Histórico, viviendas, modelo, previsión, tasación, métricas | Tocar el navegador, Node, Google o la red |
 | `src/portales` | Un lector por portal | Saber quién le pasa el correo |
 | `src/correo` | `.eml`, `.mbox`, `.zip` y HTML a texto | – |
 | `src/fuentes` | IGN, INE, Catastro, Notariado | Hacer la petición: solo dicen qué hay que pedir |
 | `src/salidas` | CSV, GeoJSON, GeoLibre, informe, copia de seguridad | Calcular |
-| `src/datos` | ITP y valores de partida | – |
+| `src/datos` | ITP, valores de partida, efectos y frecuencias que ya se conocen, y los barrios de Madrid | – |
 | `src/web` | La aplicación | Saber dónde se guarda: se lo dice el anfitrión |
 | `src/apps-script` | El recolector | Escribir fuera de su hoja |
 | `src/cli` | La línea de comandos | – |
+| `herramientas` | Construir `dist/`, las imágenes, y rehacer los datos abiertos y su validación | Hacer falta para usar el Radar |
 
 Las formas de los datos están en [`src/nucleo/tipos.js`](../src/nucleo/tipos.js).
 
@@ -43,6 +46,10 @@ export function* indiceDePrecios(comunidad) {
   return series.find((s) => s.Nombre.startsWith(comunidad));
 }
 ```
+
+**Siempre hay un punto de partida.** Ni el valor ni los pronósticos empiezan de cero. Cada modelo parte de lo que se sabe (`src/datos/previos.js`, `src/datos/mercado.js`) con un peso escrito en viviendas o en rebajas, y los datos de la zona lo corrigen. Así sirve con quince pisos y no estorba con quinientos.
+
+**Otra ciudad.** Para tener lo que tiene Madrid hace falta un archivo como `src/datos/madrid.js`: precio escriturado por barrio, contornos y cómo es el piso medio. `prepararCiudad` (`src/nucleo/ciudad.js`) hace el resto. idealista18 trae también Barcelona y Valencia, y el INE, los precios de todas.
 
 **Un solo archivo.** `dist/radar.html` lleva dentro el programa, los estilos, las letras y la demostración. Se abre con doble clic y se puede guardar o mandar como cualquier archivo. `herramientas/construir.js` une los módulos sin comprimirlos ni transformarlos: lo que pegas en tu cuenta de Google se puede leer.
 
@@ -87,11 +94,15 @@ El cálculo también se puede usar suelto, sin aplicación:
 
 ```js
 import { analizarZona } from './src/nucleo/analisis.js';
+import { pronosticar } from './src/nucleo/prevision.js';
 import { valorar } from './src/nucleo/tasacion/valoracion.js';
 
-const { viviendas, comparables, modelo, calibracion } = analizarZona({ filas, zona, hoy: '2026-12-25' });
+const { viviendas, comparables, modelo, calibracion, prevision } = analizarZona({ filas, zona, hoy: '2026-12-25' });
 valorar({ m2: 75, planta: 2, asc: 1, ext: 1, marcas: '' }, comparables, modelo, calibracion);
 // { em2, minimo, maximo, nivel, comparacion, regresion }
+
+pronosticar(viviendas[0], prevision);
+// { probabilidad, quieto, previas, sigue, seVa, precio, ahorro, ventana }
 ```
 
 ## Pruebas
@@ -105,4 +116,4 @@ valorar({ m2: 75, planta: 2, asc: 1, ext: 1, marcas: '' }, comparables, modelo, 
 | La aplicación en Chromium: cargar, situar, recargar, exportar, restaurar, teclado, móvil | `test/navegador` |
 | Que `dist/` esté al día y que no haya datos reales en el repositorio | `test/unidad/proyecto.test.js` |
 
-La ciudad inventada (`demo/generar.js`) se genera con efectos conocidos, así que también sirve de examen: el modelo tiene que recuperarlos.
+La ciudad inventada (`demo/generar.js`) se genera con efectos y frecuencias conocidos, así que también sirve de examen: los modelos tienen que recuperarlos.

@@ -14,7 +14,7 @@ No hay servidor, ni cuenta, ni estadísticas de uso. Quien mantiene este proyect
 
 Tus correos, nunca. Solo consultas a estas fuentes, y solo con esto:
 
-- al IGN, el nombre de las calles y el municipio, y la zona del mapa si activas el callejero;
+- al IGN, el nombre de las calles y el municipio, la calle que busques en Barrios, y la zona del mapa si activas el callejero;
 - al Catastro, la calle y el municipio o la referencia de una parcela;
 - al INE, nada tuyo;
 - al Notariado, si lo aceptas, los códigos postales y el municipio. Su mapa está alojado en ArcGIS, de Esri.
@@ -36,10 +36,10 @@ Ni el texto de los correos, ni la descripción de los anuncios, ni fotos, ni los
 
 ## Relación con los portales
 
-El Radar no tiene relación con idealista, Fotocasa, el Notariado ni ningún otro servicio que menciona. Sus nombres son marcas de sus dueños y aparecen solo para explicar qué correos se saben leer.
+El Radar no tiene relación con idealista, Fotocasa, el Notariado, el INE, la Comunidad de Madrid ni ningún otro servicio que menciona. Sus nombres son marcas de sus dueños y aparecen solo para explicar qué correos se saben leer.
 
 No entra en los portales, no los rastrea y no salta ningún control: lee los correos que ellos te han enviado porque se los pediste. No se admiten contribuciones que cambien esto.
 
 ## Sin garantías
 
-Las valoraciones son estimaciones hechas con precios de anuncio. No son una tasación, ni consejo financiero, fiscal o legal. Comprueba cada dato antes de decidir. El programa se ofrece tal cual, con la [licencia MIT](../LICENSE).
+Las valoraciones son estimaciones hechas con precios de anuncio o con medias oficiales, y los pronósticos, probabilidades: dicen lo que suele pasar, no lo que va a pasar. No son una tasación, ni consejo financiero, fiscal o legal. Comprueba cada dato antes de decidir. El programa se ofrece tal cual, con la [licencia MIT](../LICENSE).

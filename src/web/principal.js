@@ -1,19 +1,25 @@
+import { mismoTexto } from '../nucleo/texto.js';
 import { completarZonas } from '../nucleo/zonas.js';
+import { CIUDAD } from './ciudad.js';
 import { $, esc, ponerValor, valorDe } from './dom.js';
 import { elegirZona, emitir, escuchar, estado } from './estado.js';
 import { cuantos, fecha } from './formato.js';
 import { iniciarMapa, pintarMapa } from './mapa.js';
+import { CAMPOS_ANTICIPAR, iniciarAnticipar, pintarAnticipar } from './vistas/anticipar.js';
+import { CAMPOS_BARRIOS, abrir as abrirBarrio, iniciarBarrios, pintarBarrios, redibujarBarrios, resumenDeCiudad } from './vistas/barrios.js';
 import { iniciarDatos, pintarDatos } from './vistas/datos.js';
 import { pintarFicha, pintarGraficoDeFicha } from './vistas/ficha.js';
 import { FILTROS, iniciarLista, pintarLista } from './vistas/lista.js';
 import { pintarMercado } from './vistas/mercado.js';
 import { pintarMetodo } from './vistas/metodo.js';
-import { CAMPOS_TASAR, iniciarTasar, pintarTasar, tasarVivienda } from './vistas/tasar.js';
+import { CAMPOS_TASAR, iniciarTasar, pintarTasar, tasarEnBarrio, tasarVivienda } from './vistas/tasar.js';
 
 /** Arranque y navegación. */
 
 let recienAbierta = false;
 const VISTAS = {
+  anticipar: pintarAnticipar,
+  barrios: pintarBarrios,
   mapa: () => {
     pintarLista();
     if (!estado.abierta) return;
@@ -29,6 +35,7 @@ const VISTAS = {
 };
 /** Lo que depende del ancho de la ventana. Repintar la vista entera borraría lo que se está escribiendo. */
 const AL_REDIMENSIONAR = {
+  barrios: redibujarBarrios,
   mapa: () => {
     pintarMapa();
     pintarGraficoDeFicha();
@@ -37,15 +44,21 @@ const AL_REDIMENSIONAR = {
 };
 const RECUERDO = 'radar-vivienda:vista';
 
+/** Las que tienen algo que enseñar sin ningún anuncio. */
+const SIN_ANUNCIOS = ['barrios', 'tasar', 'datos', 'metodo'];
+
 function pintarVista() {
-  const pedida = location.hash.slice(1);
-  estado.vista = VISTAS[pedida] ? pedida : 'mapa';
+  // «#barrios/sol» abre un barrio: se puede guardar o mandar
+  const [pedida, detalle] = location.hash.slice(1).split('/');
+  estado.vista = VISTAS[pedida] ? pedida : 'anticipar';
   for (const v of Object.keys(VISTAS)) $(`vista-${v}`).hidden = v !== estado.vista;
   for (const a of document.querySelectorAll('nav a')) {
     if (a.hash === `#${estado.vista}`) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  if (estado.analisis || estado.vista === 'datos' || estado.vista === 'metodo') VISTAS[estado.vista]();
+  pintarCabecera();
+  if (estado.analisis || SIN_ANUNCIOS.includes(estado.vista)) VISTAS[estado.vista]();
+  if (estado.vista === 'barrios' && detalle && detalle !== estado.barrio) abrirBarrio(detalle);
 }
 
 function irA(vista) {
@@ -57,8 +70,14 @@ function pintarCabecera() {
   const { datos, zona, analisis, ejemplo, hoy } = estado;
   $('zona').innerHTML = datos.zonas.map((z) => `<option value="${esc(z.id)}">${esc(z.nombre)}</option>`).join('');
   if (zona) $('zona').value = zona.id;
-  $('zona').parentElement.hidden = datos.zonas.length < 2;
-  $('aviso-ejemplo').hidden = !ejemplo;
+  $('zona').parentElement.hidden = datos.zonas.length < 2 || estado.vista === 'barrios';
+  // Los barrios son los de una ciudad: a quien sigue otra no le dicen nada
+  document.querySelector('nav a[href="#barrios"]').hidden = !ejemplo && !datos.zonas.some((z) => mismoTexto(z.municipio, CIUDAD.municipio));
+  $('aviso-ejemplo').hidden = !ejemplo || estado.vista === 'barrios'; // los barrios son de verdad
+  if (estado.vista === 'barrios') {
+    $('resumen').textContent = resumenDeCiudad();
+    return;
+  }
   if (!analisis || !analisis.viviendas.length) {
     $('resumen').textContent = 'Todavía no hay avisos en esta zona.';
     return;
@@ -94,7 +113,7 @@ let seRecuerda = true;
 function recordar() {
   if (!seRecuerda) return;
   try {
-    const campos = Object.fromEntries([...FILTROS, ...CAMPOS_TASAR].map((id) => [id, valorDe(id)]));
+    const campos = Object.fromEntries([...FILTROS, ...CAMPOS_ANTICIPAR, ...CAMPOS_TASAR, ...CAMPOS_BARRIOS].map((id) => [id, valorDe(id)]));
     localStorage.setItem(RECUERDO, JSON.stringify({ campos, zona: estado.zona && estado.zona.id, ejemplo: estado.ejemplo }));
   } catch (error) {
     // Sin almacenamiento local
@@ -141,6 +160,8 @@ export async function arrancar(anfitrion) {
     return;
   }
   completarZonas(estado.datos);
+  iniciarAnticipar();
+  iniciarBarrios();
   iniciarMapa();
   iniciarLista();
   iniciarTasar();
@@ -151,7 +172,6 @@ export async function arrancar(anfitrion) {
   escuchar('zona', () => {
     $('lista-panel').hidden = false;
     $('ficha').hidden = true;
-    pintarCabecera();
     pintarVista();
   });
   escuchar('analisis', pintarVista);
@@ -164,6 +184,11 @@ export async function arrancar(anfitrion) {
   escuchar('vaciar', olvidar);
   escuchar('tasar', (clave) => {
     tasarVivienda(clave);
+    irA('tasar');
+    scrollTo(0, 0);
+  });
+  escuchar('tasar-en', (barrio) => {
+    tasarEnBarrio(barrio);
     irA('tasar');
     scrollTo(0, 0);
   });

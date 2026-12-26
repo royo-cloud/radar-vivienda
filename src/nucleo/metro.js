@@ -101,7 +101,7 @@ export function contextoDeZona(comparables, modelo, referencias = {}) {
     const superficie = notaria.superficie;
     contexto.ofertaIgualada = efecto && superficie ? media(libres.map((v) => igualarTamano(v, efecto, superficie))) : null;
     const factor = factorDeActualizacion(referencias.ipv);
-    contexto.notariaHoy = factor ? notaria.em2 * factor : null;
+    contexto.notariaHoy = notaria.em2Hoy || (factor ? notaria.em2 * factor : null);
     contexto.brecha = notaria.em2 / contexto.oferta - 1;
     contexto.brechaNeta = (contexto.notariaHoy || notaria.em2) / (contexto.ofertaIgualada || contexto.oferta) - 1;
   }

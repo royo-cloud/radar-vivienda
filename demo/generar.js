@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
  * Genera la zona de demostración: una ciudad que no existe, con calles, pisos y
- * anuncios inventados. Los precios siguen una fórmula conocida (VERDAD), así que
- * además de enseñar la aplicación sirve para comprobar que el modelo la recupera.
+ * anuncios inventados. Los precios y las rebajas siguen fórmulas conocidas (VERDAD), así
+ * que además de enseñar la aplicación sirve para comprobar que los modelos las recuperan.
  *
  *   node demo/generar.js   ->  demo/datos.json
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { MERCADO } from '../src/datos/mercado.js';
 import { COLUMNAS } from '../src/nucleo/eventos.js';
 import { sumarDias } from '../src/nucleo/fechas.js';
 import { normalizarCalle } from '../src/nucleo/calles.js';
@@ -39,9 +40,19 @@ export const VERDAD = {
   microzona: 0.07, // amplitud de la variación suave dentro de cada barrio
   // Lo que ninguna característica explica. Como en la realidad, los pisos poco corrientes son más imprevisibles
   ruido: (v) => 0.045 + 0.15 * Math.abs(Math.log(v.m2 / 75)) + (v.planta < 0 || v.clase === 'Ático' ? 0.08 : 0),
-  // Una de cada tres viviendas baja de precio en 90 días
-  tasaDeRebaja: -Math.log(1 - 0.33) / 90,
+  /**
+   * Rebajas al día de un precio que lleva de tres semanas a tres meses quieto, y por cuánto se
+   * multiplican en los demás casos. Una de cada tres viviendas baja en sus 90 primeros días.
+   */
+  rebaja: { tasa: 0.0036, reciente: 0.8, temprano: 2.4, parado: 0.6, una: 1.6, varias: 2 },
 };
+
+/** Probabilidad de que un precio baje hoy, según los días que lleva quieto y las rebajas que ya ha hecho. */
+export function tasaDeRebaja(quieto, previas) {
+  const r = VERDAD.rebaja;
+  const tramo = quieto < 7 ? r.reciente : quieto < 21 ? r.temprano : quieto < 90 ? 1 : r.parado;
+  return r.tasa * tramo * (previas > 1 ? r.varias : previas ? r.una : 1);
+}
 
 /* ---------- Azar reproducible ---------- */
 const SEMILLA = 20261130;
@@ -144,6 +155,15 @@ export function precioVerdadero(v) {
 }
 
 /* ---------- Anuncios y avisos ---------- */
+/** Días que dura un anuncio, repartidos como los que publica idealista. */
+function duracion() {
+  const u = 1 - azar();
+  const P = MERCADO.permanencia;
+  const k = Math.min(P.length - 2, P.findIndex((p, i) => i && u >= p[1]) - 1);
+  const [[a, p], [b, q]] = k < 0 ? P.slice(-2) : [P[k], P[k + 1]];
+  return Math.round(a + ((b - a) * Math.log(u / p)) / Math.log(q / p));
+}
+
 /** 249.900 € mejor que 250.000 €. */
 const redondo = (p) => Math.round(p / 1000) * 1000 - (suerte(0.45) ? 100 : 0);
 
@@ -169,14 +189,18 @@ function anunciar(v, eventos) {
 
   let dia = nace;
   avisar(dia, suerte(0.9) ? 'n' : 'v');
-  const vida = Math.round(-Math.log(1 - azar()) * 120) + 12;
-  let siguiente = dia - Math.log(1 - azar()) / VERDAD.tasaDeRebaja;
-  while (siguiente < Math.min(nace + vida, DIAS)) {
-    dia = Math.round(siguiente);
+  const vida = duracion();
+  let desde = nace;
+  let previas = 0;
+  while (++dia < Math.min(nace + vida, DIAS)) {
+    if (!suerte(tasaDeRebaja(dia - 1 - desde, previas))) continue;
     const antes = precio;
-    precio = redondo(precio * (1 - Math.min(0.12, 0.02 + 0.035 * -Math.log(1 - azar()))));
-    if (precio < antes) avisar(dia, 'p', antes);
-    if (suerte(0.38)) {
+    precio = redondo(precio * (1 - Math.min(0.12, 0.02 + 0.03 * -Math.log(1 - azar()))));
+    if (precio >= antes) continue;
+    avisar(dia, 'p', antes);
+    desde = dia;
+    previas++;
+    if (suerte(0.3)) {
       // Se retira y vuelve a salir con otro número: el portal pone a cero sus días
       dia += entero(1, 9);
       avisar(dia, 'x');
@@ -185,9 +209,9 @@ function anunciar(v, eventos) {
       id = idNuevo(Math.min(DIAS, dia));
       avisar(dia, 'n');
     }
-    siguiente = dia - Math.log(1 - azar()) / VERDAD.tasaDeRebaja;
   }
-  if (suerte(0.35)) avisar(Math.min(DIAS, dia + entero(4, 40)), 'v');
+  const visto = nace + entero(4, 90);
+  if (suerte(0.35) && visto > desde && visto < Math.min(nace + vida, DIAS)) avisar(visto, 'v');
   if (suerte(0.08)) avisar(Math.min(DIAS, nace + vida + 5), 'x');
 }
 

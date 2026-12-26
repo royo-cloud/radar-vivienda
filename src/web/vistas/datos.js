@@ -100,7 +100,7 @@ function pintarReferencias() {
         N.map((n) => [
           fecha(n.fecha, estado.hoy), esc(n.ambito), esc(`${n.tipo}, ${n.construccion.toLowerCase()}`), num(Number(n.em2)), n.ventas ? num(Number(n.ventas)) : '–',
           n.importe ? eur(Number(n.importe)) : '–', n.superficie ? num(Number(n.superficie)) : '–',
-          propias.includes(n) ? `<button data-quitar="${propias.indexOf(n)}">Quitar</button>` : 'Automático',
+          propias.includes(n) ? `<button data-quitar="${propias.indexOf(n)}">Quitar</button>` : esc(n.fuente || 'Automático'),
         ]),
         '---nnnn-',
       )

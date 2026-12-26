@@ -55,6 +55,28 @@ def regresion(X, y):
     }
 
 
+def poisson(d):
+    """Poisson con valores esperados: máximo de la verosimilitud penalizada, bajando por el gradiente con hessiana numérica."""
+    X, e, y = (np.array(d[k], float) for k in ("x", "expuesto", "sucesos"))
+    m, w = np.array(d["esperado"], float), np.array(d["peso"], float)
+
+    def coste(b):
+        eta = X @ b
+        return float((e * np.exp(eta) - y * eta).sum() + 0.5 * (w * (b - m) ** 2).sum())
+
+    b = m.copy()
+    for _ in range(200):
+        g = X.T @ (e * np.exp(X @ b) - y) + w * (b - m)
+        H = (X * (e * np.exp(X @ b))[:, None]).T @ X + np.diag(w)
+        paso, t = np.linalg.solve(H, g), 1.0
+        while coste(b - t * paso) > coste(b) and t > 1e-12:
+            t /= 2
+        b = b - t * paso
+        if np.abs(paso).max() < 1e-13:
+            break
+    return {"coef": b.tolist(), "error": np.sqrt(np.diag(np.linalg.pinv(H))).tolist()}
+
+
 def kaplan_meier(dias, ocurre):
     dias, ocurre = np.array(dias), np.array(ocurre, bool)
     s, curva = 1.0, [[0, 0.0]]
@@ -105,6 +127,7 @@ def main():
     json.dump(
         {
             "regresion": regresion(np.array(d["X"], float), np.array(d["y"], float)),
+            "poisson": poisson(d["poisson"]),
             "kaplanMeier": kaplan_meier(*d["km"]),
             "calidad": calidad(np.array(d["valor"], float), np.array(d["precio"], float)),
             "cuantiles": [float(np.quantile(d["precio"], q)) for q in (0.1, 0.25, 0.5, 0.9)],

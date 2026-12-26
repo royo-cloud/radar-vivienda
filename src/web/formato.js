@@ -10,7 +10,7 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 export function num(x, decimales = 0) {
   if (x == null || Number.isNaN(x)) return '–';
   // useGrouping 'always': en español, sin él, 4852 se escribe sin punto
-  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: decimales, useGrouping: 'always' }).format(x).replace('-', MENOS);
+  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: decimales, useGrouping: 'always', signDisplay: 'negative' }).format(x).replace('-', MENOS);
 }
 
 /** Siempre con los mismos decimales, para que las columnas se puedan comparar. */
@@ -29,7 +29,7 @@ export const eurM2 = (x) => (x == null ? '–' : `${num(x)}${_}€/m²`);
 /** Importe redondeado a miles: un valor estimado con céntimos aparenta una precisión que no tiene. */
 export const miles = (x) => eur(Math.round(x / 1000) * 1000);
 export const pct = (x, decimales = 0) => (x == null ? '–' : `${num(x * 100, decimales)}${_}%`);
-export const pctConSigno = (x, decimales = 0) => (x == null ? '–' : `${x > 0 ? '+' : ''}${num(x * 100, decimales)}${_}%`);
+export const pctConSigno = (x, decimales = 0) => (x == null ? '–' : `${Number((x * 100).toFixed(decimales)) > 0 ? '+' : ''}${num(x * 100, decimales)}${_}%`);
 /** Coeficiente de homogeneización con dos decimales; una raya si no cambia nada. */
 export function coeficiente(x) {
   if (Math.abs(x - 1) < 0.005) return '–';

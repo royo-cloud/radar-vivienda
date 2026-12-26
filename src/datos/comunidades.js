@@ -34,6 +34,9 @@ export const COMUNIDADES = {
 /** Tipo vigente en una fecha. */
 const itpEn = ({ itp, cambios = [] }, hoy) => cambios.filter((c) => c.desde <= hoy).reduce((_, c) => c.itp, itp);
 
+/** ITP general de una comunidad en una fecha, por su código del INE. */
+export const itpDe = (codigo, hoy) => itpEn(COMUNIDADES[codigo], hoy);
+
 /**
  * Comunidad de una zona, a partir de las calles ya situadas.
  *

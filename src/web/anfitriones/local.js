@@ -169,7 +169,7 @@ function prepararCarga() {
   }
   $('archivos').onchange = (e) => recibir([...e.target.files]).then(() => (e.target.value = ''));
   $('como-sacarlos').open = estado.ejemplo;
-  $('aviso-ejemplo').querySelector('a').onclick = (e) => {
+  $('aviso-ejemplo').querySelector('a[href="#datos"]').onclick = (e) => {
     e.preventDefault();
     irALaCarga();
   };

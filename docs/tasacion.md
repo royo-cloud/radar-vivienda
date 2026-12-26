@@ -129,7 +129,7 @@ Tres cautelas al leerlas:
 
 - **Los umbrales están pensados para ventas o tasaciones, no para precios de anuncio.** Los estándares europeos no aceptan precios de oferta como vara de medir. Aquí es lo único que hay: la nota dice lo bien que se imita a quien vende.
 - **Que el rango acierte ocho de cada diez veces no demuestra nada.** Se construye para eso. Por eso aquí se mide su anchura y no sus aciertos, que solo se pueden comprobar [con viviendas apartadas](metodologia.md#7-cuánto-acierta).
-- **Es normal no llegar.** En la [zona real de ejemplo](metodologia.md#7-cuánto-acierta) el error medio es del 15 % y supera el límite que el Banco de España pone a los modelos de las sociedades de tasación. Solo con las viviendas de fiabilidad alta baja al 11 %. Por eso cada valor lleva su nivel y su rango.
+- **Es normal no llegar.** En los [barrios de Madrid](metodologia.md#7-cuánto-acierta), con 250 pisos vistos en cada uno, el error medio es del 15 % y supera el límite que el Banco de España pone a los modelos de las sociedades de tasación. Con fiabilidad alta baja al 13 %; con fiabilidad baja pasa del 20 %. Por eso cada valor lleva su nivel y su rango.
 
 La Orden ECO solo admite modelos automatizados para actualizar el valor de garantías inmobiliarias, hechos por una sociedad de tasación, en inmuebles homogéneos y con un mercado activo (art. 15 bis, desde agosto de 2025).
 

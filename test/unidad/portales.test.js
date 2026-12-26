@@ -154,12 +154,15 @@ test('rasgos y marcas', () => {
   assert.equal(leerMarcas('Venta de nuda propiedad'), 'N');
   assert.equal(leerMarcas('Vivienda ocupada, sin posesión'), 'O');
   assert.equal(leerMarcas(''), '');
+  for (const s of ['Precisa reforma', 'Necesita una pequeña reforma', 'Piso para actualizar a tu gusto', 'Pendiente de reformar', 'En estado de origen', 'Para reforma integral']) assert.equal(leerMarcas(s), 'R', s);
+  for (const s of ['Reforma integral en 2024', 'Con reforma reciente', 'Recién renovado', 'Totalmente reformada']) assert.equal(leerMarcas(s), 'V', s);
 });
 
 test('las palabras que dicen lo contrario no marcan nada', () => {
   const casos = {
     'Piso desocupado, listo para entrar a vivir': '', 'Zona libre de okupas': '', 'Puerta antiokupas': '', 'Nunca ha estado alquilada': '',
     'En perfecto estado, no necesita reforma': '', 'Calidades similares a obra nueva': '', 'No es subasta': '',
+    'Para entrar a vivir sin reformas': '', 'No precisa de ninguna reforma': '', 'Sin necesidad de reformar': '',
     'Edificio con portal y fachada recién reformados': '', 'Finca reformada. Piso a reformar': 'R', 'Portal reformado; vivienda reformada en 2024': 'V',
     'Vivienda ocupada, no se puede visitar': 'O', 'Actualmente alquilado': 'A', 'Vivienda en rentabilidad, ideal inversores': 'A', 'Zona de alta rentabilidad': '', 'Reformado, a estrenar': 'V', 'Promoción de obra nueva': 'C',
   };

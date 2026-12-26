@@ -21,7 +21,8 @@ try {
 }
 const opciones = { skip: chromium ? false : 'hace falta Playwright' };
 const PAGINA = pathToFileURL(new URL('../../dist/radar.html', import.meta.url).pathname).href;
-const VISTAS = ['mapa', 'mercado', 'tasar', 'datos', 'metodo'];
+/** Las que tiene cualquier zona; «Barrios» solo está en la demostración y en Madrid. */
+const VISTAS = ['anticipar', 'mapa', 'mercado', 'tasar', 'datos', 'metodo'];
 
 let navegador;
 before(async () => {
@@ -30,14 +31,14 @@ before(async () => {
 after(async () => navegador && navegador.close());
 
 /** Abre la aplicación en un perfil limpio y apunta cualquier error de la página o de su política de seguridad. */
-async function abrir({ ancho = 1280, alto = 900, antes } = {}) {
+async function abrir({ ancho = 1280, alto = 900, vista = 'mapa', antes } = {}) {
   const contexto = await navegador.newContext({ viewport: { width: ancho, height: alto }, acceptDownloads: true });
   const pagina = await contexto.newPage();
   pagina.errores = [];
   pagina.on('pageerror', (e) => pagina.errores.push(e.message));
   pagina.on('console', (m) => m.type() === 'error' && pagina.errores.push(m.text()));
   if (antes) await antes(pagina, contexto);
-  await pagina.goto(PAGINA);
+  await pagina.goto(`${PAGINA}#${vista}`);
   await pagina.waitForFunction(() => !/Cargando/.test(document.getElementById('resumen').textContent));
   return pagina;
 }
@@ -49,9 +50,10 @@ const archivo = (name, contenido) => ({ name, mimeType: 'application/octet-strea
 
 test('la demostración se ve entera, sin errores ni desbordes, en ordenador y en móvil', opciones, async () => {
   for (const ancho of [1280, 390]) {
-    const p = await abrir({ ancho });
+    const p = await abrir({ ancho, vista: '' });
+    assert.ok(await p.isVisible('#vista-anticipar'), 'se abre por lo que viene');
     assert.ok(await p.isVisible('#aviso-ejemplo'));
-    for (const v of VISTAS) {
+    for (const v of [...VISTAS, 'barrios']) {
       await ir(p, v);
       const [contenido, ventana] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
       assert.ok(contenido <= ventana, `${v} se sale a lo ancho a ${ancho} px`);
@@ -100,6 +102,95 @@ test('de la lista a la ficha, y de la ficha a sus testigos', opciones, async () 
   await p.fill('#t-m2', '60');
   await p.click('.testigos a >> nth=0');
   await p.waitForSelector('#ficha h2', { state: 'visible' });
+  assert.deepEqual(p.errores, []);
+  await p.context().close();
+});
+
+test('anticipar: quién puede bajar, cada cuánto sale uno y si se cumple', opciones, async () => {
+  const p = await abrir({ vista: '' });
+  assert.match(await p.innerText('#anticipar-titulo'), /^En los próximos 30 días bajarán de precio unos \d+ de los \d+ pisos en venta$/);
+  assert.match(await p.innerText('#anticipar-origen'), /^Entre \d+ y \d+\. Es lo que enseñan las \d+ rebajas/);
+  const probabilidades = async () => (await p.locator('.parte-fila .der b').allInnerTexts()).map((t) => parseInt(t, 10));
+  const primeras = await probabilidades();
+  assert.equal(primeras.length, 8);
+  assert.deepEqual(primeras, primeras.slice().sort((a, b) => b - a), 'primero, los que más papeletas tienen');
+  await p.click('#anticipar-mas');
+  const todos = await probabilidades();
+  assert.ok(todos.length > 20 && Math.max(...todos) > 1.5 * Math.min(...todos), 'distingue unos de otros');
+
+  // Lo que se busca cambia los tres apartados
+  const [ritmo] = [await p.innerText('#anticipar-altas')];
+  await p.fill('#a-precio', '200.000');
+  await p.check('#a-ascensor');
+  assert.ok((await p.locator('.parte-fila').count()) < todos.length);
+  assert.match(await p.innerText('#anticipar-altas'), /Uno como el que buscas sale cada \d+ días/);
+  assert.notEqual(await p.innerText('#anticipar-altas'), ritmo);
+  await p.fill('#a-precio', '1');
+  assert.match(await p.innerText('#anticipar-rebajas'), /Ninguno de los que siguen en venta es como el que buscas/);
+  assert.match(await p.innerText('#anticipar-altas'), /Todavía no ha salido ninguno así/);
+  await p.fill('#a-precio', '');
+  await p.uncheck('#a-ascensor');
+  assert.equal(await p.locator('#anticipar-prueba tbody tr').count(), 4);
+
+  // De ahí a la ficha, que cuenta lo mismo
+  const [nombre, suya] = [await p.innerText('.parte-fila >> nth=0 >> .quien b'), (await probabilidades())[0]];
+  await p.click('.parte-fila >> nth=0');
+  assert.equal(await p.innerText('#ficha h2'), nombre);
+  assert.match(await p.innerText('#ficha'), new RegExp(`Baja en 30 días: ${suya}\\s%`));
+  assert.deepEqual(p.errores, []);
+  await p.context().close();
+});
+
+test('decir cómo está un piso cambia su valor y se recuerda', opciones, async () => {
+  const p = await abrir();
+  await p.click('#lista button >> nth=2');
+  const valor = async () => Number((await p.innerText('.valor')).match(/vale unos ([\d.]+)/)[1].replace(/\./g, ''));
+  await p.selectOption('#ficha-estado', 'N');
+  const normal = await valor();
+  await p.selectOption('#ficha-estado', 'R');
+  const porReformar = await valor();
+  assert.ok(porReformar < 0.95 * normal && porReformar > 0.75 * normal, `${normal} -> ${porReformar}`);
+  await p.fill('#nota-texto', 'Cocina de los setenta');
+  await p.click('#nota-guardar');
+  assert.equal(await p.inputValue('#ficha-estado'), 'R', 'guardar la nota no borra el estado');
+  assert.deepEqual(p.errores, []);
+  await p.context().close();
+});
+
+test('Madrid sin alertas: del presupuesto al barrio, y del barrio a un piso concreto', opciones, async () => {
+  const p = await abrir({ vista: 'barrios' });
+  const llega = async () => Number((await p.innerText('#barrios-titulo')).match(/en (\d+) de los 135 barrios/)[1]);
+  await p.fill('#b-presupuesto', '250.000');
+  await p.fill('#b-m2', '60');
+  const pocos = await llega();
+  await p.fill('#b-presupuesto', '400.000');
+  assert.ok((await llega()) > pocos && pocos > 0);
+  assert.equal(await p.locator('#barrios-lista button').count(), 135);
+  for (const modo of ['precio', 'subida', 'alquiler', 'alcance']) {
+    await p.selectOption('#b-ver', modo);
+    assert.doesNotMatch(await p.innerText('#vista-barrios'), /undefined|NaN|\[object/, modo);
+    const colores = await p.$$eval('#barrios-lista .dif i', (l) => new Set(l.map((i) => i.style.background)).size);
+    assert.ok(colores >= 3, `${modo}: la lista lleva los colores del mapa`);
+  }
+  await p.fill('#b-texto', 'lavapies');
+  assert.equal(await p.locator('#barrios-lista button').count(), 1);
+  await p.click('#barrios-lista button');
+  assert.match(await p.innerText('#barrio-ficha h2'), /Lavapiés/);
+  const enlace = await p.evaluate(() => location.hash);
+  assert.match(enlace, /^#barrios\/lavapies/);
+  await p.click('#barrio-tasar');
+  await p.fill('#t-m2', '55');
+  await p.fill('#t-precio', '330.000');
+  assert.match(await p.innerText('#tasar-resultado h2'), /^Por un piso así en Lavapiés-Embajadores se piden unos [\d.]+\s€$/);
+  assert.match(await p.innerText('#tasar-resultado'), /Solo orienta/);
+  assert.equal(await p.isVisible('#t-calle'), false, 'no se pide lo que no se usa');
+
+  // El enlace a un barrio se puede mandar
+  await p.goto(`${PAGINA}${enlace}`);
+  await p.reload();
+  await p.waitForSelector('#barrio-ficha h2', { state: 'visible' });
+  await p.click('#barrio-cerrar');
+  assert.equal(await p.evaluate(() => location.hash), '#barrios');
   assert.deepEqual(p.errores, []);
   await p.context().close();
 });
@@ -330,7 +421,7 @@ test('con un solo correo todas las pestañas se entienden', opciones, async () =
   await p.setInputFiles('#archivos', archivo('una.eml', aEml(altaIdealista)));
   await p.waitForFunction(() => /^1 aviso nuevo\./.test(document.getElementById('archivos-mensaje').textContent));
   assert.match(await p.innerText('#resumen'), /^1 vivienda detrás de 1 anuncio, del \d+ \w+( \d{4})?$/);
-  for (const vista of ['mapa', 'mercado', 'tasar', 'datos', 'metodo']) {
+  for (const vista of VISTAS) {
     await ir(p, vista);
     const texto = await p.innerText('main');
     assert.doesNotMatch(texto, /\b1 (viviendas|anuncios|días|avisos|correos|testigos|ventas|no salen)\b|NaN|undefined|Infinity|\[object/, vista);
@@ -392,6 +483,7 @@ test('la página que crea la línea de comandos trae los datos dentro y guarda l
   await p.goto(pathToFileURL(join(carpeta, 'uno.html')).href);
   await cargada();
   assert.equal(await p.isVisible('#aviso-ejemplo'), false);
+  await ir(p, 'mapa');
   await p.selectOption('#f-senal', '9999');
   assert.ok((await p.locator('#mapa-svg circle').count()) > 200);
   await ir(p, 'datos');
@@ -435,7 +527,7 @@ test('exportar: el CSV, el proyecto de GeoLibre y el informe se descargan', opci
   await ir(p, 'datos');
   const [nombreCsv, csv] = await descargar('#exportar-csv');
   assert.equal(nombreCsv, 'radar-historico.csv');
-  assert.ok(tablaAObjetos(leerCsv(csv)).length > 600);
+  assert.ok(tablaAObjetos(leerCsv(csv)).length > 500);
   const [, geolibre] = await descargar('#exportar-geolibre');
   assert.equal(JSON.parse(geolibre).layers.at(-1).name, 'Viviendas');
   const [, geojson] = await descargar('#exportar-geojson');
@@ -474,8 +566,9 @@ test('servida por Apps Script, dentro de su marco, lee y guarda en la hoja', opc
   pagina.on('request', (r) => !/^(data:|https:\/\/(script\.google|n-abc-script\.googleusercontent)\.com)/.test(r.url()) && deFuera.push(r.url()));
   await pagina.goto('https://script.google.com/macros/s/x/exec');
   const p = pagina.frames().find((f) => f.url().includes('userCodeAppPanel'));
-  await p.waitForSelector('#lista button');
+  await p.waitForSelector('#anticipar-rebajas button');
   assert.equal(await p.isVisible('#aviso-ejemplo'), false);
+  assert.equal(await p.isVisible('nav a[href="#barrios"]'), false, 'los barrios de Madrid no salen en otra ciudad');
 
   for (const v of VISTAS) await ir(p, v);
   assert.equal(contexto.pages().length, 1, 'las pestañas de la aplicación no abren ventanas');

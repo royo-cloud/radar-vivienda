@@ -85,13 +85,13 @@ const grupoDe = (id) => Object.keys(GRUPOS).find((g) => GRUPOS[g].includes(id)) 
 
 /**
  * Coeficientes que convierten el €/m² del testigo en el que tendría si fuera la
- * vivienda. Mayor que 1: el testigo es peor. Salen de la propia zona, y cada uno
- * se aplica solo en la medida en que los datos lo respaldan (su credibilidad).
+ * vivienda. Mayor que 1: el testigo es peor. Parten de lo que vale cada rasgo en
+ * general, y la zona los cambia en la medida en que sus datos lo respaldan.
  */
 export function homogeneizar(vivienda, testigo, modelo) {
   const log = { tamano: 0, planta: 0, exterior: 0, estado: 0, extras: 0, zona: 0, fecha: 0 };
   modelo.factores.forEach((f, i) => {
-    if (i) log[grupoDe(f.id)] += modelo.credibilidad[i] * modelo.coef[i] * (f.valor(vivienda) - f.valor(testigo));
+    if (i) log[grupoDe(f.id)] += modelo.aplicado[i] * (f.valor(vivienda) - f.valor(testigo));
   });
   if (vivienda.lugar && testigo.lugar) log.zona += modelo.efectoLugar(vivienda) - modelo.efectoLugar(testigo);
   const coeficientes = Object.fromEntries(Object.entries(log).map(([k, x]) => [k, Math.exp(x)]));

@@ -66,7 +66,7 @@ function portada(ancho, alto) {
     p{font:500 26px/1.32 "Hanken Grotesk";color:#17201c;margin:0;text-wrap:balance}</style>
     <svg width="${ancho}" height="${alto}"><defs><pattern id="ladrillo" width="46" height="24" patternUnits="userSpaceOnUse"><path d="M0 .5H46M0 12.5H46M12.5 0V12M35.5 12V24" stroke="#dde3df" fill="none"/></pattern></defs>
     <rect x="${izquierda}" width="${ancho}" height="${alto}" fill="url(#ladrillo)"/><path d="M${izquierda} 0V${alto}" stroke="#cfd6d2" stroke-width="2"/>${balcones}</svg>
-    <main><h1>Radar de vivienda</h1><p>Tus alertas de idealista y Fotocasa, convertidas en la memoria del mercado.</p></main>`;
+    <main><h1>Radar de vivienda</h1><p>Tus alertas de idealista y Fotocasa guardan la historia de cada piso. Úsala para anticipar.</p></main>`;
 }
 
 /* ---------- Capturas ---------- */
@@ -75,7 +75,7 @@ async function abrir(navegador, opciones) {
   const contexto = await navegador.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, ...opciones });
   const pagina = await contexto.newPage();
   await pagina.goto(RADAR);
-  await pagina.waitForSelector('#lista button');
+  await pagina.waitForSelector('#anticipar-rebajas button');
   return pagina;
 }
 const ir = async (p, vista) => {
@@ -86,7 +86,10 @@ const guardar = (p, nombre, opciones = {}) => p.screenshot({ path: join(DESTINO,
 
 async function capturas(navegador) {
   for (const [esquema, sufijo] of [['light', ''], ['dark', '-oscuro']]) {
-    const p = await abrir(navegador, { colorScheme: esquema, viewport: { width: 1280, height: 1090 } });
+    const p = await abrir(navegador, { colorScheme: esquema, viewport: { width: 1280, height: 976 } });
+    await guardar(p, `anticipar${sufijo}.png`);
+    await p.setViewportSize({ width: 1280, height: 1090 });
+    await ir(p, 'mapa');
     await guardar(p, `mapa${sufijo}.png`);
     await p.click('#lista button >> nth=1');
     await p.click('#ficha-tasar');
@@ -103,7 +106,7 @@ async function capturas(navegador) {
   }
 }
 
-/** Recorrido animado: del mapa a la ficha y de la ficha a la tasación. */
+/** Recorrido animado: de los pronósticos a la ficha, y de la ficha a la tasación. */
 async function recorrido(navegador) {
   const carpeta = mkdtempSync(join(tmpdir(), 'recorrido-'));
   const p = await abrir(navegador, { viewport: { width: 1100, height: 780 }, deviceScaleFactor: 1 });
@@ -113,12 +116,14 @@ async function recorrido(navegador) {
     await p.screenshot({ path: ruta });
     lista.push([ruta, segundos]);
   };
-  await foto(1.6);
-  await p.selectOption('#f-barrio', 'Los Astilleros');
-  await foto(1.6);
-  await p.click('#lista button >> nth=0');
-  await p.waitForSelector('#ficha h2');
   await foto(2.4);
+  await p.fill('#a-precio', '260.000');
+  await p.check('#a-ascensor');
+  await foto(1.8);
+  await p.click('#anticipar-urgentes button >> nth=0');
+  await p.waitForSelector('#ficha h2');
+  await p.evaluate(() => scrollTo(0, 0));
+  await foto(2.6);
   await p.click('#ficha-tasar');
   await p.waitForSelector('.testigos');
   const alto = await p.evaluate(() => document.querySelector('.tasacion').getBoundingClientRect().top + scrollY - 12);

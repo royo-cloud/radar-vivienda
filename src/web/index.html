@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Radar de vivienda</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Convierte tus alertas de idealista y Fotocasa en un histórico privado: precios, tiempo en venta y valoración por comparables.">
+<meta name="description" content="Convierte tus alertas de idealista y Fotocasa en un histórico privado que permite anticipar: qué pisos van a bajar, cuándo, y cuánto valen.">
 <!-- cabecera -->
 </head>
 <body>
@@ -14,13 +14,56 @@
     <label class="zona">Zona<select id="zona"></select></label>
     <p id="resumen">Cargando…</p>
     <nav aria-label="Secciones">
-      <a href="#mapa">Mapa</a><a href="#mercado">Mercado</a><a href="#tasar">Tasar</a><a href="#datos">Datos</a><a href="#metodo">Método</a>
+      <a href="#anticipar">Anticipar</a><a href="#mapa">Mapa</a><a href="#mercado">Mercado</a><a href="#tasar">Tasar</a><a href="#barrios">Barrios</a><a href="#datos">Datos</a><a href="#metodo">Método</a>
     </nav>
   </div>
 </header>
-<aside id="aviso-ejemplo" hidden>Estás viendo una ciudad inventada. <a href="#datos">Carga tus alertas</a> para ver la tuya.</aside>
+<aside id="aviso-ejemplo" hidden>Estás viendo una ciudad inventada. <a href="#datos">Carga tus alertas</a> para ver la tuya, o mira <a href="#barrios">los barrios de Madrid</a>.</aside>
 
 <main class="ancho">
+  <section id="vista-anticipar" hidden>
+    <h2 id="anticipar-titulo"></h2>
+    <p class="nota" id="anticipar-origen"></p>
+    <div class="campos">
+      <label>Precio máximo (€)<input id="a-precio" inputmode="numeric" placeholder="Sin límite"></label>
+      <label>Metros mínimos<input id="a-m2" inputmode="numeric" placeholder="Sin límite"></label>
+      <label>Habitaciones<select id="a-hab"><option value="0">Todas</option><option value="1">1 o más</option><option value="2">2 o más</option><option value="3">3 o más</option><option value="4">4 o más</option></select></label>
+      <label class="casilla"><input id="a-ascensor" type="checkbox">Con ascensor</label>
+    </div>
+    <h3>Cuándo puede bajar cada uno</h3>
+    <p class="nota">Cuanto más intensa la franja, más fácil que baje en esos días.</p>
+    <div id="anticipar-rebajas"></div>
+    <div class="columnas">
+      <div><h3>Los que conviene mirar ya</h3><p class="nota">Piden al menos un 10 % menos de su valor, con datos fiables. Primero, los que acaban de salir o de bajar.</p><div id="anticipar-urgentes"></div></div>
+      <div><h3>Si lo dejas pasar, ¿sale otro?</h3><div id="anticipar-altas"></div>
+        <h3>Hacia dónde va el precio</h3><div id="anticipar-tendencia"></div></div>
+      <div><h3>Cuándo se baja en esta zona</h3><div id="anticipar-cuando"></div></div>
+      <div><h3>¿Acierta?</h3><div id="anticipar-prueba"></div></div>
+    </div>
+  </section>
+
+  <section id="vista-barrios" hidden>
+    <h2 id="barrios-titulo"></h2>
+    <div class="campos">
+      <label>Presupuesto, sin impuestos (€)<input id="b-presupuesto" inputmode="numeric" value="300000"></label>
+      <label>Metros que buscas<input id="b-m2" inputmode="numeric" value="70"></label>
+      <label class="doble">Qué quieres ver<select id="b-ver"><option value="alcance">Dónde me llega el dinero</option><option value="precio">Los barrios, del más barato al más caro</option><option value="subida">Dónde más ha subido</option><option value="alquiler">Dónde renta más el alquiler</option></select></label>
+      <label>Barrio o calle<input id="b-texto" type="search" autocomplete="off"></label>
+    </div>
+    <div class="mapa-y-lista">
+      <div class="marco">
+        <svg id="barrios-mapa" class="mapa" role="img" aria-label="Mapa de los barrios de Madrid. La misma información está en la lista."></svg>
+        <div class="controles"><button id="barrios-acercar" aria-label="Acercar">+</button><button id="barrios-alejar" aria-label="Alejar">−</button><button id="barrios-todo" aria-label="Ver toda la ciudad">⤢</button></div>
+        <div class="leyenda" id="barrios-leyenda"></div>
+      </div>
+      <div>
+        <div id="barrios-panel"><p id="barrios-resumen" class="nota" aria-live="polite"></p><div id="barrios-lista" class="lista"></div></div>
+        <div id="barrio-ficha" class="ficha" tabindex="-1" hidden></div>
+      </div>
+    </div>
+    <p class="nota">Precios del INE y de la Comunidad de Madrid, que salen de las escrituras. Contornos y diferencias entre pisos: <a href="https://github.com/paezha/idealista18" target="_blank" rel="noopener noreferrer">idealista18</a>, ODbL. <a href="#metodo">Cómo se calcula y cuánto falla</a>.</p>
+  </section>
+
   <section id="vista-mapa">
     <details id="filtros" open><summary id="filtros-resumen">Filtros</summary>
     <div class="campos">
@@ -37,7 +80,7 @@
     </details>
     <div class="mapa-y-lista">
       <div class="marco">
-        <svg id="mapa-svg" role="img" aria-label="Mapa de las viviendas. La misma información está en la lista."></svg>
+        <svg id="mapa-svg" class="mapa" role="img" aria-label="Mapa de las viviendas. La misma información está en la lista."></svg>
         <p id="mapa-vacio" hidden>Aún no hay calles situadas en esta zona. Se sitúan en <a href="#datos">Datos</a>.</p>
         <div class="controles"><button id="mapa-acercar" aria-label="Acercar">+</button><button id="mapa-alejar" aria-label="Alejar">−</button><button id="mapa-todo" aria-label="Ver toda la zona">⤢</button><button id="mapa-fondo" aria-pressed="false" hidden>Callejero</button></div>
         <div class="leyenda">
@@ -46,8 +89,8 @@
         </div>
       </div>
       <div>
-        <div id="lista-panel"><p id="lista-resumen" class="nota" aria-live="polite"></p><div id="lista"></div></div>
-        <div id="ficha" tabindex="-1" hidden></div>
+        <div id="lista-panel"><p id="lista-resumen" class="nota" aria-live="polite"></p><div id="lista" class="lista"></div></div>
+        <div id="ficha" class="ficha" tabindex="-1" hidden></div>
       </div>
     </div>
   </section>
@@ -72,18 +115,19 @@
     <h2 class="oculto">Tasar una vivienda</h2>
     <div class="campos">
       <label>Barrio<select id="t-barrio"></select></label>
-      <label>Calle y número, si los sabes<input id="t-calle" list="t-calles" autocomplete="off"></label><datalist id="t-calles"></datalist>
+      <label class="de-zona">Calle y número, si los sabes<input id="t-calle" list="t-calles" autocomplete="off"></label><datalist id="t-calles"></datalist>
       <label>Metros construidos<input id="t-m2" inputmode="numeric" value="75"></label>
-      <label>Habitaciones<input id="t-hab" inputmode="numeric" value="2"></label>
+      <label class="de-zona">Habitaciones<input id="t-hab" inputmode="numeric" value="2"></label>
       <label>Planta<select id="t-planta"><option value="-1">Sótano o semisótano</option><option value="0">Bajo</option><option value="0.5">Entreplanta</option><option value="1">1ª</option><option value="2" selected>2ª</option><option value="3">3ª</option><option value="4">4ª</option><option value="5">5ª o más</option></select></label>
-      <label>Tipo<select id="t-clase"><option>Piso</option><option value="Ático">Ático o dúplex</option></select></label>
-      <label>Estado<select id="t-estado"><option value="">Normal</option><option value="V">Reformado</option><option value="R">A reformar</option></select></label>
+      <label class="de-zona">Tipo<select id="t-clase"><option>Piso</option><option value="Ático">Ático o dúplex</option></select></label>
+      <label>Estado<select id="t-estado"><option value="">Normal</option><option value="V">Reformado</option><option value="R">A reformar</option><option value="C">Obra nueva</option></select></label>
       <label>Año de construcción<input id="t-anio" inputmode="numeric" placeholder="Opcional"></label>
       <label>Precio que piden (€)<input id="t-precio" inputmode="numeric" placeholder="Opcional"></label>
       <label>Valor de referencia (€)<input id="t-referencia" inputmode="numeric" placeholder="Opcional"></label>
       <label class="casilla"><input id="t-asc" type="checkbox" checked>Ascensor</label>
       <label class="casilla"><input id="t-ext" type="checkbox" checked>Exterior</label>
       <label class="casilla"><input id="t-garaje" type="checkbox">Garaje incluido</label>
+      <label class="casilla de-ciudad"><input id="t-piscina" type="checkbox">Piscina común</label>
     </div>
     <div id="tasar-resultado" aria-live="polite"></div>
   </section>
@@ -130,12 +174,16 @@
       <div><h3>Qué mueve el precio aquí</h3><div id="metodo-factores"></div>
         <h3>El valor de una vivienda</h3>
         <p>Es la media de dos métodos. El de <b>comparación</b> busca los diez testigos más parecidos y corrige cada precio por lo que los distingue. El de <b>regresión</b> aprende de todas las viviendas a la vez. Son los pasos que marca la Orden ECO/805/2003, pero con precios de anuncio y sin visitar nada: orienta, no sustituye a una tasación.</p>
+        <p>No empieza de cero: que un bajo valga menos que un cuarto ya se sabe, y más o menos cuánto. Se parte de lo que enseñan 147.536 inmuebles de Madrid, Barcelona y Valencia, y los pisos de tu zona lo corrigen. En Madrid cuenta además el precio oficial de cada barrio.</p>
+        <h3>Los pronósticos</h3>
+        <p>Las rebajas se cuentan como los siniestros de un seguro: cada cuántos días de venta hay una y de qué tamaño es. La frecuencia depende de lo que lleva quieto el precio y de si ya ha bajado. Se parte de lo que se publica del mercado, y a partir de diez rebajas propias pesa más tu histórico. En <a href="#anticipar">Anticipar</a> se ve cuánto acierta.</p>
         <h3>Una vivienda, muchos anuncios</h3>
         <p>Dos anuncios son la misma vivienda si coinciden municipio, calle, habitaciones, planta y metros (±1) y el precio difiere menos de un 15 %. Sin calle, se exige la misma planta y un precio casi idéntico.</p>
         <p>Si el primer correo no fue el del alta, la fecha se estima por el número del anuncio, que en idealista crece con el tiempo.</p>
         <h3>Lo que no se ve</h3>
         <ul>
-          <li>Son precios pedidos, no de venta.</li>
+          <li>Son precios pedidos, no de venta. Los únicos que salen de escrituras son los oficiales.</li>
+          <li>Un pronóstico dice quién tiene más papeletas, no quién va a bajar.</li>
           <li>La retirada de un anuncio solo llega de tus favoritos. En los demás, que no haya señal no significa que se haya vendido.</li>
           <li>Cada alerta ve lo que pasa sus filtros: si tiene precio máximo, la muestra también.</li>
           <li>Hasta tener unos diez meses de correos, no se corrige lo que hayan subido los precios.</li>
@@ -144,6 +192,9 @@
         </ul>
       </div>
     </div>
+    <h3>Los barrios de Madrid</h3>
+    <p>Se parte del precio medio que se escritura en cada barrio (INE, 2023 a 2025), se pone al día con el índice de su distrito (Comunidad de Madrid, <span id="metodo-trimestre"></span>) y se corrige por cómo es el piso, con lo que enseñan <span id="metodo-inmuebles"></span> inmuebles de <a href="https://github.com/paezha/idealista18" target="_blank" rel="noopener noreferrer">idealista18</a>. Al valorarlos así, la mitad de las veces el error no pasó del <span id="metodo-error"></span>. Se usa en Barrios, en Tasar y en una zona de Madrid mientras no tiene 15 pisos.</p>
+    <p class="nota">Datos del INE con licencia CC BY 4.0; del Instituto de Estadística de la Comunidad de Madrid; de Rey-Blanco, Arbués, López y Páez (2024), ODbL 1.0. Ninguno participa en este proyecto.</p>
     <p class="nota">Radar de vivienda es software libre con licencia MIT: <a href="https://github.com/royo-cloud/radar-vivienda" target="_blank" rel="noopener noreferrer">código, fórmulas y fuentes</a>. No tiene relación con idealista ni con Fotocasa.</p>
   </section>
 </main>
