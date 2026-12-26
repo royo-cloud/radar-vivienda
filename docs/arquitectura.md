@@ -19,7 +19,7 @@ El cálculo es uno solo y corre igual en el navegador y en Node. En Google Apps 
 | --- | --- | --- |
 | `src/nucleo` | Histórico, viviendas, modelo, tasación, métricas | Tocar el navegador, Node, Google o la red |
 | `src/portales` | Un lector por portal | Saber quién le pasa el correo |
-| `src/correo` | `.eml`, `.mbox`, `.zip` y HTML a texto | – |
+| `src/correo` | `.eml`, `.mbox`, `.zip`, HTML a texto y lectura de Gmail | – |
 | `src/fuentes` | IGN, INE, Catastro, Notariado | Hacer la petición: solo dicen qué hay que pedir |
 | `src/salidas` | CSV, GeoJSON, GeoLibre, informe, copia de seguridad | Calcular |
 | `src/datos` | ITP y valores de partida | – |

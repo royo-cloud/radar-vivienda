@@ -1,24 +1,29 @@
 import { importarArchivos } from '../../correo/archivos.js';
+import { pareceLlave } from '../../correo/gmail.js';
+import { filasDeAvisos, unirFilas } from '../../correo/importar.js';
 import { callesPorSituar, situarCalle } from '../../fuentes/cartociudad.js';
 import { resolverAsincrono } from '../../fuentes/consultas.js';
 import { indiceDePrecios } from '../../fuentes/ine.js';
 import { codigosPostales, preciosEscriturados } from '../../fuentes/notariado.js';
 import { tablaAObjetos } from '../../nucleo/eventos.js';
 import { fechaLocal } from '../../nucleo/fechas.js';
-import { zonaDeFila } from '../../nucleo/zonas.js';
+import { completarZonas, zonaDeFila } from '../../nucleo/zonas.js';
 import { leerContornos } from '../contornos.js';
 import { $ } from '../dom.js';
-import { actualizarReferencias, datosVacios, elegirZona, emitir, estado, guardar, referenciasDe } from '../estado.js';
+import { actualizarReferencias, datosVacios, elegirZona, emitir, estado, guardar, recalcular, referenciasDe } from '../estado.js';
 import { cuantos, num } from '../formato.js';
+import { APARTADO_GMAIL, APARTADO_SIN_GMAIL, cargarLlave, hayGmail, iniciarGmail, recogerVuelta } from './conexion-gmail.js';
 
 /**
  * Anfitrión «local»: la página abierta en un navegador, desde un archivo o desde
  * una web estática. Los datos viven en el navegador (IndexedDB) y no se envían a
- * ninguna parte; solo se consulta a fuentes oficiales cuando el usuario lo pide.
+ * ninguna parte; solo se consulta a fuentes oficiales, y a tu Gmail, cuando el
+ * usuario lo pide.
  */
 
 const ALMACEN = 'partes';
 const PARTES = ['zonas', 'eventos', 'calles', 'notariado', 'indices', 'notas', 'referencias', 'poligonos', 'fincas'];
+const GMAIL = 'gmail';
 const PAUSA = 250;
 
 /**
@@ -85,6 +90,7 @@ export const anfitrionLocal = {
   zonasEditables: true,
 
   async cargar() {
+    recogerVuelta();
     const hoyReal = fechaLocal(new Date());
     const incluidos = incrustados('datos-incluidos');
     if (incluidos) {
@@ -121,7 +127,8 @@ export const anfitrionLocal = {
 
   iniciarConexion(contenedor) {
     const creadaPorOrden = !anfitrionLocal.zonasEditables;
-    contenedor.innerHTML = `<h3>Añadir correos</h3>
+    contenedor.innerHTML = `${creadaPorOrden ? '' : hayGmail() ? APARTADO_GMAIL : APARTADO_SIN_GMAIL}
+      <h3>${creadaPorOrden ? 'Añadir correos' : 'O añadir archivos'}</h3>
       ${creadaPorOrden ? DESDE_LA_ORDEN : ZONA_DE_CARGA}
       <h3>Completar la zona con fuentes oficiales</h3>
       <p>Solo cuando pulsas, y solo se envía esto: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
@@ -134,7 +141,11 @@ export const anfitrionLocal = {
       <div class="acciones"><button id="vaciar">Borrar mis datos de este navegador</button><button id="vaciar-confirmar" class="peligro" hidden>Sí, borrarlos</button></div>
       <p class="mensaje" id="vaciar-mensaje" aria-live="polite"></p></details>`;
 
-    if (!creadaPorOrden) prepararCarga();
+    if (!creadaPorOrden) {
+      prepararCarga();
+      // Cuando ya están todas las vistas: puede traer avisos nada más abrir
+      setTimeout(() => iniciarGmail({ leer: leerDeGmail, guardar: guardarDeGmail, sumarAvisos }));
+    }
     $('situar').onclick = () => conMensaje('situar', situarCalles);
     $('traer-ine').onclick = () => conMensaje('traer-ine', traerIndice);
     $('notariado-acepto').onchange = (e) => ($('traer-notariado').disabled = !e.target.checked);
@@ -151,7 +162,7 @@ const ZONA_DE_CARGA = `<p>Suelta aquí tus alertas: el <code>.zip</code> de Goog
       <details id="como-sacarlos"><summary>Cómo sacar los correos de Gmail</summary>
       <p><strong>Para probar, uno solo.</strong> En un ordenador, abre una alerta de idealista o Fotocasa, pulsa los tres puntos de arriba a la derecha del mensaje y elige «Descargar mensaje». Sale un <code>.eml</code>.</p>
       <p><strong>Todas.</strong> Ponles una etiqueta. En <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer">Google Takeout</a> deja marcado solo Correo y, dentro, solo esa etiqueta. Google te manda un <code>.zip</code>: tráelo sin descomprimir.</p>
-      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está el <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md" target="_blank" rel="noopener noreferrer">recolector</a>.</p></details>`;
+      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. </p></details>`;
 const DESDE_LA_ORDEN = '<p>Esta página la ha creado la línea de comandos con tus correos dentro. Para añadir más, repite <code>importar</code> con la misma carpeta.</p>';
 
 function prepararCarga() {
@@ -168,7 +179,7 @@ function prepararCarga() {
     });
   }
   $('archivos').onchange = (e) => recibir([...e.target.files]).then(() => (e.target.value = ''));
-  $('como-sacarlos').open = estado.ejemplo;
+  $('como-sacarlos').open = estado.ejemplo && !hayGmail();
   $('aviso-ejemplo').querySelector('a').onclick = (e) => {
     e.preventDefault();
     irALaCarga();
@@ -194,10 +205,45 @@ async function recibir(archivos) {
     return;
   }
   try {
+    if (archivos.length === 1 && hayGmail() && archivos[0].size < 10000 && pareceLlave(await archivos[0].text())) {
+      salida.textContent = '';
+      await cargarLlave(await archivos[0].text());
+      return;
+    }
     await sumar(archivos, salida);
   } catch (error) {
     salida.textContent = `No se han podido leer (${error.message}).`;
   }
+}
+
+/** Lo de Gmail se guarda aparte de los datos: así no viaja en la copia de seguridad. */
+const leerDeGmail = () => conAlmacen('readonly', (a) => a.get(GMAIL)).catch(() => undefined);
+const guardarDeGmail = (valor) => conAlmacen('readwrite', (a) => a.put(valor, GMAIL)).catch(() => undefined);
+
+/** Lo leído pasa a ser lo que se ve. La primera vez sustituye a la demostración. @returns {Promise<string[]>} avisos para el usuario */
+async function estrenar(datos) {
+  const partes = [];
+  const primera = estado.ejemplo || !estado.zona;
+  completarZonas(datos);
+  Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });
+  const guardado = await Promise.all(PARTES.map((p) => guardar(p)));
+  if (guardado.some((g) => g !== 'Guardado.')) partes.push('Este navegador no deja guardarlos: se pierden al cerrar.');
+  emitir('datos');
+  if (primera) elegirZona(datos.zonas[0].id);
+  else recalcular();
+  if (primera && !datos.calles.length) partes.push('Pulsa «Situar las calles» para verlas en el mapa.');
+  return partes;
+}
+
+/** Avisos leídos de Gmail. */
+async function sumarAvisos(avisos) {
+  const datos = estado.ejemplo ? datosVacios() : estado.datos;
+  const { filas, zonasNuevas } = filasDeAvisos(avisos, datos.zonas);
+  const nuevos = unirFilas(datos.eventos, filas);
+  if (!nuevos) return 'Al día: no hay avisos nuevos.';
+  const partes = [`${cuantos(nuevos, 'aviso nuevo', 'avisos nuevos')}.`];
+  if (zonasNuevas.length) partes.push(`${zonasNuevas.length === 1 ? 'Zona nueva' : 'Zonas nuevas'}: ${zonasNuevas.join(', ')}.`);
+  return partes.concat(await estrenar(datos)).join(' ');
 }
 
 async function sumar(archivos, salida) {
@@ -215,15 +261,7 @@ async function sumar(archivos, salida) {
     partes.push('Sigues viendo la ciudad inventada.');
     $('como-sacarlos').open = true;
   }
-  if (r.nuevos) {
-    const estrena = estado.ejemplo;
-    Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });
-    const guardado = await Promise.all(PARTES.map((p) => guardar(p)));
-    if (guardado.some((g) => g !== 'Guardado.')) partes.push('Este navegador no deja guardarlos: se pierden al cerrar.');
-    emitir('datos');
-    elegirZona(estrena || !estado.zona ? datos.zonas[0].id : estado.zona.id);
-    if (estrena && !datos.calles.length) partes.push('Pulsa «Situar las calles» para verlas en el mapa.');
-  }
+  if (r.nuevos) partes.push(...(await estrenar(datos)));
   salida.textContent = partes.join(' ');
 }
 

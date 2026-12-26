@@ -83,7 +83,10 @@ function fuentes() {
 export const paraScript = (texto) => texto.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
 /** La página solo puede hablar con estos servicios. El navegador bloquea cualquier otra salida. */
-const SERVICIOS = ['https://www.cartociudad.es', 'https://ovc.catastro.meh.es', 'https://servicios.ine.es', 'https://services-eu1.arcgis.com'];
+const SERVICIOS = [
+  'https://www.cartociudad.es', 'https://ovc.catastro.meh.es', 'https://servicios.ine.es', 'https://services-eu1.arcgis.com',
+  'https://oauth2.googleapis.com', 'https://gmail.googleapis.com', // solo si conectas tu Gmail
+];
 
 export function pagina({ programa, cabecera, datos = '' }) {
   return readFileSync(join(RAIZ, 'src/web/index.html'), 'utf8')

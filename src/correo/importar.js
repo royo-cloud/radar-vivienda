@@ -20,45 +20,55 @@ export function pareceDePortal(texto) {
  * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, reenviados: number, ilegibles: number}}
  */
 export function filasDeMensajes(mensajes, zonas) {
-  const filas = [];
-  const zonasNuevas = new Set();
-  const pendientes = [];
+  const leidos = [];
   let sinAnuncios = 0;
   let reenviados = 0;
   let ilegibles = 0;
-
-  const apuntar = (evento, zona) => {
-    // Los barrios vistos en una alerta permiten asignar después los avisos de favoritos
-    if (evento.alerta && evento.barrio && !evento.dudoso) sumarZona(zonas, zona.nombre, { barrios: [evento.barrio], municipio: evento.municipio });
-    filas.push(eventoAFila(evento, '', zona.nombre));
-  };
-
   for (const texto of mensajes) {
-    let eventos;
     try {
-      eventos = avisosDeMensaje(texto);
+      const avisos = avisosDeMensaje(texto);
+      leidos.push(...avisos);
+      if (!avisos.length && estaReenviado(texto)) reenviados++;
+      else if (!avisos.length) sinAnuncios++;
     } catch (error) {
       ilegibles++; // un correo dañado no debe impedir que se lean los demás
-      continue;
     }
-    if (!eventos.length && estaReenviado(texto)) reenviados++;
-    else if (!eventos.length) sinAnuncios++;
-    for (const e of eventos) {
-      let zona = asignarZona(e, zonas);
-      if (!zona && e.alerta) {
-        zona = sumarZona(zonas, e.alerta, { municipio: e.municipio, alertas: [e.alerta] });
-        zonasNuevas.add(zona.nombre);
-      }
-      if (zona) apuntar(e, zona);
-      else pendientes.push(e);
+  }
+  return { ...filasDeAvisos(leidos, zonas), sinAnuncios, reenviados, ilegibles };
+}
+
+/**
+ * Reparte los avisos entre las zonas. Una alerta que no se conocía crea la suya.
+ *
+ * @param {import('../nucleo/tipos.js').Aviso[]} avisos
+ * @param {import('../nucleo/zonas.js').Zona[]} zonas se amplía
+ */
+export function filasDeAvisos(avisos, zonas) {
+  const filas = [];
+  const zonasNuevas = new Set();
+  const pendientes = [];
+
+  const apuntar = (aviso, zona) => {
+    // Los barrios vistos en una alerta permiten asignar después los avisos de favoritos
+    if (aviso.alerta && aviso.barrio && !aviso.dudoso) sumarZona(zonas, zona.nombre, { barrios: [aviso.barrio], municipio: aviso.municipio });
+    filas.push(eventoAFila(aviso, '', zona.nombre));
+  };
+
+  for (const a of avisos) {
+    let zona = asignarZona(a, zonas);
+    if (!zona && a.alerta) {
+      zona = sumarZona(zonas, a.alerta, { municipio: a.municipio, alertas: [a.alerta] });
+      zonasNuevas.add(zona.nombre);
     }
+    if (zona) apuntar(a, zona);
+    else pendientes.push(a);
   }
   // Los de favoritos no llevan alerta: se reparten cuando ya se conocen los barrios de cada zona
-  for (const e of pendientes) {
-    const zona = asignarZona(e, zonas);
-    if (zona) apuntar(e, zona);
+  for (const a of pendientes) {
+    const zona = asignarZona(a, zonas);
+    if (zona) apuntar(a, zona);
   }
-  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, reenviados, ilegibles };
+  return { filas, zonasNuevas: [...zonasNuevas] };
 }
 
 /** Lo manda otra persona, pero dentro cita a un portal: al reenviarlo se pierden los datos que se leen. */

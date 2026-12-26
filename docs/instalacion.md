@@ -1,9 +1,10 @@
 # Instalación
 
-Hay tres maneras de usar el Radar, además de la demostración. El histórico se exporta en CSV y se puede cargar en la página y en la línea de comandos.
+Hay cuatro maneras de usar el Radar, además de la demostración. El histórico se exporta en CSV y se puede cargar en la página y en la línea de comandos.
 
 | | Se actualiza solo | Vale para | Hace falta |
 | --- | --- | --- | --- |
+| [Página conectada a Gmail](#página-conectada-a-gmail) | Sí, al abrirla | Gmail | Un navegador y una llave de Google |
 | [Recolector para Gmail](#recolector-para-gmail) | Sí, cada hora | Gmail | Una cuenta de Google |
 | [Página con una copia del correo](#página-con-una-copia-del-correo) | No | Cualquier correo | Un navegador |
 | [Línea de comandos](#línea-de-comandos) | Si lo programas | Cualquier correo con IMAP | Node 22 y Git |
@@ -11,6 +12,21 @@ Hay tres maneras de usar el Radar, además de la demostración. El histórico se
 Antes de nada, crea tus alertas en idealista y en Fotocasa con **filtros amplios**. El Radar aprende de lo que llega: si la alerta solo deja pasar pisos de tres habitaciones por menos de 200.000 €, no sabrá si 200.000 € es caro. Para valorar hacen falta 15 viviendas comparables, y a partir de unas 60 [acierta más](metodologia.md#7-cuánto-acierta).
 
 Para ver cómo es sin instalar nada, abre la [demostración](https://royo-cloud.github.io/radar-vivienda/). Enseña Puerto Quimera, una ciudad inventada.
+
+## Página conectada a Gmail
+
+La [página](https://royo-cloud.github.io/radar-vivienda/#datos) lee tus alertas directamente de Gmail y las guarda en tu navegador. No hay ningún servidor de por medio, así que Google pide que la conexión use una **llave tuya**. Es gratis y se crea una vez:
+
+1. En la pestaña **Datos**, pulsa **Conectar con Gmail** y abre **Crear mi llave en Google** con la cuenta que recibe las alertas. Es el [modo personal](https://support.google.com/cloud/answer/15544987) de Google: la llave solo sirve para esa cuenta y no pasa por ninguna revisión.
+2. Elige **Aplicación web** y, en **URI de redireccionamiento autorizados**, pega la dirección que te da la página.
+3. Acepta las condiciones, pulsa **Continuar** y descarga el archivo **JSON**.
+4. Lleva ese archivo a la página y pulsa **Conectar con Gmail**.
+
+Si marcas **Recordar el permiso**, la página se pone al día sola cada vez que la abres. Si no, vuelve a preguntar a Google en cada lectura.
+
+Pide un solo permiso, el de leer el correo (`gmail.readonly`): no puede enviar, borrar ni marcar nada. **Desconectar** lo retira; también se puede quitar en [tu cuenta de Google](https://myaccount.google.com/connections).
+
+Funciona en cualquier sitio que sirva `radar.html` por https, también en una copia tuya del repositorio. Abierto con doble clic no: Google solo devuelve el permiso a una dirección de internet.
 
 ## Recolector para Gmail
 

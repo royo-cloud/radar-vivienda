@@ -23,7 +23,7 @@ test('la aplicación solo puede hablar con servicios oficiales', () => {
   assert.match(politica, /default-src 'none'/);
   assert.doesNotMatch(politica.match(/script-src [^;]+/)[0], /unsafe|http/);
   const permitidos = politica.match(/connect-src ([^;]+)/)[1].split(' ').map((u) => new URL(u).hostname);
-  assert.deepEqual(permitidos.sort(), ['ovc.catastro.meh.es', 'services-eu1.arcgis.com', 'servicios.ine.es', 'www.cartociudad.es']);
+  assert.deepEqual(permitidos.sort(), ['gmail.googleapis.com', 'oauth2.googleapis.com', 'ovc.catastro.meh.es', 'services-eu1.arcgis.com', 'servicios.ine.es', 'www.cartociudad.es']);
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href=/, 'todo va dentro del archivo');
 });
 

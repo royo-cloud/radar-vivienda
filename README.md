@@ -44,7 +44,8 @@ Tu correo sí se acuerda. **Radar de vivienda** lee las alertas que ya recibes y
 | Quiero… | Qué hay que hacer |
 | --- | --- |
 | **Ver cómo es** | Abre la [demostración](https://royo-cloud.github.io/radar-vivienda/), o [descarga `radar.html`](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/radar.html) y ábrelo |
-| **Que se actualice solo** | Con Gmail: una hoja de cálculo de Google y [tres archivos que se pegan](docs/instalacion.md#recolector-para-gmail) |
+| **Conectar mi Gmail** | Abre la [página](https://royo-cloud.github.io/radar-vivienda/#datos) y pulsa «Conectar con Gmail». La primera vez hay que [crear una llave de Google](docs/instalacion.md#página-conectada-a-gmail) |
+| **Que lea el correo aunque no la abra** | Con Gmail: una hoja de cálculo de Google y [tres archivos que se pegan](docs/instalacion.md#recolector-para-gmail) |
 | **Cargar una copia de mi correo** | [Descarga `radar.html`](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/radar.html), ábrelo y [arrastra el `.zip` de Google Takeout](docs/instalacion.md#página-con-una-copia-del-correo), un `.mbox` o los `.eml` |
 | **Usarlo desde la terminal** | `npx github:royo-cloud/radar-vivienda importar alertas.mbox --situar`, con Node 22 y Git ([más](docs/instalacion.md#línea-de-comandos)) |
 

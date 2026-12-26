@@ -4,6 +4,10 @@ Este archivo sigue el formato de [Keep a Changelog](https://keepachangelog.com/e
 
 ## Sin publicar
 
+### Añadido
+
+- La página se conecta a Gmail sin servidor de por medio: lee solo las alertas, con permiso de solo lectura, y puede ponerse al día sola al abrirla. Cada usuario usa una llave de Google suya, que se crea una vez.
+
 ### Corregido
 
 - «Carga tus alertas» lleva hasta el recuadro, también en el móvil, y explica cómo sacar los correos de Gmail.

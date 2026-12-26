@@ -14,18 +14,25 @@ No hay servidor, ni cuenta, ni estadísticas de uso. Quien mantiene este proyect
 
 Tus correos, nunca. Solo consultas a estas fuentes, y solo con esto:
 
+- a Gmail, si conectas la página, la búsqueda de tus alertas. Los mensajes van de Google a tu navegador y no pasan por nadie más;
 - al IGN, el nombre de las calles y el municipio, y la zona del mapa si activas el callejero;
 - al Catastro, la calle y el municipio o la referencia de una parcela;
 - al INE, nada tuyo;
 - al Notariado, si lo aceptas, los códigos postales y el municipio. Su mapa está alojado en ArcGIS, de Esri.
 
-En `radar.html`, cada consulta la inicias tú con un botón, y una política de seguridad impide que el navegador hable con ningún otro sitio, aunque hubiera un fallo en el programa. La página que sirve Google no puede llevar esa política, pero tampoco carga nada de fuera. El recolector consulta por su cuenta al IGN y al INE, y se puede apagar en Ajustes.
+En `radar.html`, cada consulta la inicias tú con un botón, salvo la lectura de Gmail si pediste recordar el permiso, y una política de seguridad impide que el navegador hable con ningún otro sitio, aunque hubiera un fallo en el programa. La página que sirve Google no puede llevar esa política, pero tampoco carga nada de fuera. El recolector consulta por su cuenta al IGN y al INE, y se puede apagar en Ajustes.
 
 Los enlaces a los anuncios y a Google Maps se abren solo si los pulsas.
 
+## Si conectas la página a Gmail
+
+Google da permiso para leer todo el correo, porque no tiene uno más pequeño que sirva. La página solo pide los mensajes de idealista y de Fotocasa, y de cada uno guarda sus avisos, no el texto.
+
+En ese navegador quedan tu dirección, la llave que creaste y, si marcas «Recordar el permiso», un permiso duradero. Quien pueda usar ese navegador podría aprovecharlo: no lo marques en un ordenador compartido. No van en la copia de seguridad, y **Borrar mis datos** los elimina.
+
 ## Qué no se guarda
 
-Ni el texto de los correos, ni la descripción de los anuncios, ni fotos, ni los enlaces de seguimiento, ni direcciones de correo, ni nombres. De cada aviso quedan la fecha, el número del anuncio, el precio, la dirección que publica el portal y las características de la vivienda.
+Ni el texto de los correos, ni la descripción de los anuncios, ni fotos, ni los enlaces de seguimiento, ni las direcciones de correo de los mensajes, ni nombres. De cada aviso quedan la fecha, el número del anuncio, el precio, la dirección que publica el portal y las características de la vivienda.
 
 ## Lo que conviene no hacer
 
