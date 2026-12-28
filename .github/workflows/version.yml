@@ -50,9 +50,9 @@ jobs:
 
   instaladores:
     needs: [publicar, programa]
-    # Si GitHub no ha tenido libre alguna máquina, se adjunta lo que haya. Con «Re-run failed
-    # jobs», en Actions, se hace lo que falte
-    if: ${{ !cancelled() && needs.publicar.result == 'success' }}
+    # También si a alguna máquina le ha ido mal, o GitHub no la tenía libre: se adjunta lo que
+    # haya, que puede estar todo, porque el de macOS se hace en dos
+    if: ${{ always() && needs.publicar.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -80,3 +80,9 @@ jobs:
           (cd instaladores && sha256sum -- * > ../SHA256SUMS.txt)
           cat SHA256SUMS.txt
           gh release upload "$GITHUB_REF_NAME" instaladores/* SHA256SUMS.txt --clobber
+      - name: ¿Están los dos?
+        run: |
+          for archivo in Radar-de-vivienda-Windows.exe Radar-de-vivienda-Mac.dmg; do
+            test -f "instaladores/$archivo" || { echo "::error::Falta $archivo. Pulsa «Re-run failed jobs», arriba a la derecha, para volver a intentarlo"; falta=1; }
+          done
+          exit ${falta:-0}
