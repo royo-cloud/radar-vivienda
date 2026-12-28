@@ -184,6 +184,7 @@ function motivoDe({ codigo, message }, { servidor } = suyo.cuenta || {}) {
       : 'El servidor no acepta esa dirección con esa contraseña. Muchos proveedores piden una contraseña de aplicación.';
     return suyo.cuenta ? `${porQue} En Datos, desconecta el correo y vuelve a conectarlo.` : porQue;
   }
+  if (codigo === 'cifrado') return `El sistema no ha dejado leer la contraseña guardada.${/Mac/.test(navigator.userAgent) ? ' Cierra el Radar del todo, ábrelo y, cuando pregunte por el Llavero, pulsa «Permitir siempre».' : ''} Si sigue igual, en Datos desconecta el correo y vuelve a conectarlo.`;
   if (codigo === 'certificado') return `No se ha podido comprobar que ${servidor} sea quien dice, así que no se le ha mandado la contraseña. Suele ser un antivirus o una red de empresa que mira el correo.`;
   if (codigo === 'conexion' || codigo === 'tardanza') return `No se ha podido llegar a ${servidor}. Mira si hay internet y si el servidor está bien escrito. Algunas redes de empresa no dejan pasar el correo.`;
   if (codigo === 'servidor') return `${servidor} ha contestado: ${message}`;

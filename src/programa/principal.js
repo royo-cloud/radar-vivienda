@@ -38,13 +38,7 @@ const cuenta = guardarCuentaEn(carpeta, {
     if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error('este sistema no ofrece dónde guardar la contraseña cifrada');
     return safeStorage.encryptStringAsync(texto);
   },
-  async descifrar(dato) {
-    try {
-      return (await safeStorage.decryptStringAsync(dato)).result;
-    } catch (error) {
-      throw new ErrorDeCorreo('clave', 'no se puede descifrar'); // la carpeta viene de otro equipo o de otro usuario
-    }
-  },
+  descifrar: async (dato) => (await safeStorage.decryptStringAsync(dato)).result,
 });
 
 let ventana = null;

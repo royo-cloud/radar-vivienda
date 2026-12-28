@@ -1,3 +1,5 @@
+import { ErrorDeCorreo } from './imap.js';
+
 /**
  * La cuenta de correo: dónde está su servidor y cómo se guarda la contraseña. Se cifra con
  * lo que ofrece el sistema (Windows la ata al usuario; macOS la mete en el Llavero), y en el
@@ -32,7 +34,13 @@ export function guardarCuentaEn(carpeta, cifra) {
     /** Con la contraseña, para entrar. No sale del proceso principal. */
     async completa() {
       const { cifrada, ...resto } = (await carpeta.leerJson(ARCHIVO)) || {};
-      return cifrada ? { ...resto, clave: await cifra.descifrar(Buffer.from(cifrada, 'base64')) } : null;
+      if (!cifrada) return null;
+      try {
+        return { ...resto, clave: await cifra.descifrar(Buffer.from(cifrada, 'base64')) };
+      } catch (error) {
+        // La carpeta viene de otro equipo o de otro usuario, o en macOS se ha negado el Llavero
+        throw new ErrorDeCorreo('cifrado', 'no se puede descifrar');
+      }
     },
 
     async olvidar() {

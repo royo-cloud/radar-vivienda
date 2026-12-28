@@ -16,7 +16,7 @@ const PLAZO = 60000;
 const MAXIMO = 64 * 1024 * 1024;
 const PUERTO_CIFRADO = 993;
 
-/** @typedef {'conexion'|'tardanza'|'certificado'|'clave'|'servidor'} Codigo */
+/** @typedef {'conexion'|'tardanza'|'certificado'|'clave'|'servidor'|'cifrado'} Codigo */
 
 export class ErrorDeCorreo extends Error {
   /** @param {Codigo} codigo @param {string} mensaje */

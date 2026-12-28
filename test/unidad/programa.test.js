@@ -219,6 +219,8 @@ test('la contraseña solo se guarda cifrada', async () => {
   assert.doesNotMatch(readFileSync(join(c.ruta, 'cuenta.json'), 'utf8'), /secreto/);
   assert.deepEqual(await cuenta.datos(), { usuario: 'yo@example.com', servidor: 'imap.example.com', puerto: 993 });
   assert.equal((await cuenta.completa()).clave, 'secreto');
+  const deOtroEquipo = guardarCuentaEn(c, { cifrar: async (t) => Buffer.from(t), descifrar: () => Promise.reject(new Error('clave de otro usuario')) });
+  await assert.rejects(deOtroEquipo.completa(), { codigo: 'cifrado' });
   await cuenta.olvidar();
   assert.equal(await cuenta.completa(), null);
   assert.equal(limpiarClave(' abcd efgh ijkl mnop '), 'abcdefghijklmnop');
