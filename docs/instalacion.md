@@ -57,7 +57,7 @@ El histórico es `historico.csv`, y en `copias` está como estaba cada uno de lo
 
 ### Actualizar
 
-El programa mira una vez al día si hay una versión nueva y te lo dice. Descárgala e instálala encima: los datos se quedan. En macOS, las contraseñas guardadas dependen de la firma, así que puede pedirte permiso para usar el Llavero.
+El programa mira al abrirse, y una vez al día, si hay una versión nueva, y te lo dice. Descárgala e instálala encima: los datos se quedan. En macOS, las contraseñas guardadas dependen de la firma, así que puede pedirte permiso para usar el Llavero.
 
 ## Recolector para Gmail
 

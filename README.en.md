@@ -62,7 +62,7 @@ This is error against **asking** prices, not sale prices, and it is **not an app
 
 ## Privacy
 
-Everything stays in your browser, your own Google Sheet or your disk. The only outgoing requests go to official sources (the national street directory, land registry and statistics office, plus the notaries' price map if you opt in) and carry street names or postcodes, never your emails. The desktop app also connects to your mail server, read-only, and asks GitHub once a day whether there is a newer version. In `radar.html` a strict content security policy enforces it; the page served by Google cannot carry one. Details in [privacidad.md](docs/privacidad.md).
+Everything stays in your browser, your own Google Sheet or your disk. The only outgoing requests go to official sources (the national street directory, land registry and statistics office, plus the notaries' price map if you opt in) and carry street names or postcodes, never your emails. The desktop app also connects to your mail server, read-only, and asks GitHub at start-up and once a day whether there is a newer version. In `radar.html` a strict content security policy enforces it; the page served by Google cannot carry one. Details in [privacidad.md](docs/privacidad.md).
 
 ## Contributing
 

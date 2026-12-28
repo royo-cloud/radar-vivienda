@@ -29,11 +29,11 @@ Los enlaces a los anuncios y a Google Maps se abren solo si los pulsas.
 Además de lo anterior, el programa se conecta con dos sitios:
 
 - **Tu servidor de correo**, cifrado, para leer los mensajes de los portales. Abre las carpetas en modo de solo lectura y no sabe enviar, marcar, mover ni borrar. Los mensajes se bajan a tu ordenador, se leen y se tiran: solo queda [lo que se cuenta aquí abajo](#qué-no-se-guarda).
-- **GitHub**, una vez al día, para saber si hay una versión nueva. No le dice nada de ti, pero GitHub ve tu dirección IP, como al abrir cualquier web. Se apaga en la pestaña Datos.
+- **GitHub**, al abrirse y una vez al día, para saber si hay una versión nueva. No le dice nada de ti, pero GitHub ve tu dirección IP, como al abrir cualquier web. Se apaga en la pestaña Datos.
 
 El IGN y el INE los consulta solo si dejas marcada la casilla al conectar el correo.
 
-La contraseña de aplicación se guarda cifrada con lo que ofrece el sistema: DPAPI en Windows y el Llavero en macOS. Protege de quien copie el disco, no de otro programa que ya esté funcionando con tu usuario. No se manda a nadie más que a tu servidor de correo, y nunca si no se puede comprobar quién es.
+Para volver a entrar guarda en ese ordenador tu dirección y la contraseña de aplicación, esta cifrada con lo que ofrece el sistema: DPAPI en Windows y el Llavero en macOS. Eso protege de quien copie el disco, no de otro programa que ya esté funcionando con tu usuario. No se manda a nadie más que a tu servidor de correo, y nunca si no se puede comprobar quién es.
 
 ## Qué no se guarda
 
