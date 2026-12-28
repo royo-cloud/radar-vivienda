@@ -1,4 +1,5 @@
 import net from 'node:net';
+import tls from 'node:tls';
 
 /**
  * Un servidor IMAP de mentira, con lo que usa el lector y nada más. Apunta todas las órdenes
@@ -19,11 +20,13 @@ const remitente = (texto) => (texto.match(/^From:.*$/im) || [''])[0].toLowerCase
  * @param {Record<string, {marcas?: string, validez?: number, mensajes: string[]}>} opciones.carpetas
  * @param {boolean} [opciones.sinPlain] solo admite LOGIN
  * @param {boolean} [opciones.sinUidnext] no dice qué número llevará el próximo mensaje
+ * @param {'entiende'|'protesta'} [opciones.gmail] se presenta como Gmail, y entiende o no su búsqueda
+ * @param {{cert: string, key: string}} [opciones.certificado] para hablar cifrado
  */
-export async function servirCorreo({ usuario, clave, carpetas, sinPlain = false, sinUidnext = false }) {
+export async function servirCorreo({ usuario, clave, carpetas, sinPlain = false, sinUidnext = false, gmail, certificado }) {
   const estado = { ordenes: [], carpetas, cortarTras: Infinity, clave };
   const enchufes = new Set();
-  const servidor = net.createServer((s) => {
+  const atenderEnchufe = (s) => {
     enchufes.add(s);
     s.on('close', () => enchufes.delete(s));
     s.on('error', () => {});
@@ -44,7 +47,7 @@ export async function servirCorreo({ usuario, clave, carpetas, sinPlain = false,
       const [, etiqueta, orden, resto] = linea.match(/^(\S+) ((?:UID )?\S+) ?(.*)$/s);
       estado.ordenes.push(orden === 'LOGIN' ? 'LOGIN' : `${orden} ${resto}`.trim());
       const carpeta = abierta && estado.carpetas[abierta];
-      if (orden === 'CAPABILITY') decir(`* CAPABILITY IMAP4rev1${sinPlain ? '' : ' AUTH=PLAIN'}`, `${etiqueta} OK`);
+      if (orden === 'CAPABILITY') decir(`* CAPABILITY IMAP4rev1${gmail ? ' X-GM-EXT-1' : ''}${sinPlain ? '' : ' AUTH=PLAIN'}`, `${etiqueta} OK`);
       else if (orden === 'AUTHENTICATE') {
         esperaClave = etiqueta;
         decir('+ ');
@@ -62,9 +65,11 @@ export async function servirCorreo({ usuario, clave, carpetas, sinPlain = false,
         const c = estado.carpetas[abierta];
         if (!c) return decir(`${etiqueta} NO no existe`);
         decir(`* ${c.mensajes.length} EXISTS`, `* OK [UIDVALIDITY ${c.validez || 1}] válidos`, ...(sinUidnext ? [] : [`* OK [UIDNEXT ${c.mensajes.length + 1}] siguiente`]), `${etiqueta} OK [READ-ONLY] abierta`);
-      } else if (orden === 'UID SEARCH') {
+      } else if (orden === 'UID SEARCH' && gmail === 'protesta' && resto.includes('X-GM-RAW')) decir(`${etiqueta} BAD Could not parse command`);
+      else if (orden === 'UID SEARCH') {
         const dentro = deRango((resto.match(/^UID (\S+)/) || [])[1] || '1:*', carpeta.mensajes.length);
-        const dominios = [...resto.matchAll(/FROM "([^"]+)"/g)].map((m) => m[1]);
+        // El de Gmail solo contesta a su búsqueda: así se ve si se usa
+        const dominios = gmail === 'entiende' ? (resto.match(/X-GM-RAW "from:\(([^)]+)\)"/) || ['', ''])[1].split(' OR ').filter(Boolean) : [...resto.matchAll(/FROM "([^"]+)"/g)].map((m) => m[1]);
         const van = carpeta.mensajes.map((m, i) => [i + 1, remitente(m)]).filter(([uid, de]) => dentro(uid) && dominios.some((d) => de.includes(d)));
         decir(`* SEARCH${van.map(([uid]) => ` ${uid}`).join('')}`, `${etiqueta} OK`);
       } else if (orden === 'UID FETCH') {
@@ -89,7 +94,9 @@ export async function servirCorreo({ usuario, clave, carpetas, sinPlain = false,
         atender(linea);
       }
     });
-  });
+  };
+  const servidor = certificado ? tls.createServer(certificado, atenderEnchufe) : net.createServer(atenderEnchufe);
+  servidor.on('tlsClientError', () => {}); // quien no se fía, cuelga
   await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
   return Object.assign(estado, {
     puerto: /** @type {net.AddressInfo} */ (servidor.address()).port,

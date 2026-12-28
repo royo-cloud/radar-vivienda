@@ -93,7 +93,7 @@ export function separarRespuestas(alLlegar) {
 }
 
 /** Los certificados que trae Node y los del equipo: algunos antivirus y empresas ponen el suyo delante. */
-function autoridades() {
+export function autoridades() {
   try {
     return [...new Set([...tls.rootCertificates, ...tls.getCACertificates('system')])];
   } catch (error) {
@@ -117,13 +117,13 @@ export class Buzon {
   #fallo = null;
   #capacidades = '';
 
-  /** @param {{servidor: string, puerto?: number, plazo?: number}} donde */
-  static async conectar({ servidor, puerto = PUERTO_CIFRADO, plazo = PLAZO }) {
+  /** @param {{servidor: string, puerto?: number, plazo?: number, cifrado?: boolean, ca?: string[]}} donde */
+  static async conectar({ servidor, puerto = PUERTO_CIFRADO, plazo = PLAZO, cifrado = !sinCifrar(servidor, puerto), ca = autoridades() }) {
     const buzon = new Buzon();
     const saludo = new Promise((bien, mal) => (buzon.#enCurso = { etiqueta: null, respuestas: [], bien, mal }));
-    const enchufe = sinCifrar(servidor, puerto)
-      ? net.connect({ host: servidor, port: puerto })
-      : tls.connect({ host: servidor, port: puerto, servername: net.isIP(servidor) ? '' : servidor, minVersion: 'TLSv1.2', ca: autoridades() });
+    const enchufe = cifrado
+      ? tls.connect({ host: servidor, port: puerto, servername: net.isIP(servidor) ? '' : servidor, minVersion: 'TLSv1.2', ca })
+      : net.connect({ host: servidor, port: puerto });
     buzon.#enchufe = enchufe;
     const separar = separarRespuestas((partes) => buzon.#recibir(partes));
     enchufe.on('data', (trozo) => {
@@ -178,7 +178,7 @@ export class Buzon {
   }
 
   async entrar(usuario, clave) {
-    if (!this.#capacidades) await this.#ordenar('CAPABILITY');
+    await this.#ordenar('CAPABILITY');
     try {
       if (/ AUTH=PLAIN\b/i.test(this.#capacidades)) {
         // Admite cualquier letra; LOGIN, solo las de siempre
@@ -189,6 +189,11 @@ export class Buzon {
       if (error.codigo === 'servidor') error.codigo = 'clave';
       throw error;
     }
+  }
+
+  /** ¿Es Gmail? Tiene su propia orden de búsqueda. */
+  get esGmail() {
+    return / X-GM-EXT-1\b/i.test(this.#capacidades);
   }
 
   /** @returns {Promise<{nombre: string, marcas: string[]}[]>} el nombre, tal como lo escribe el servidor */

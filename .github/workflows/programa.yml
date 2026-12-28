@@ -47,6 +47,8 @@ jobs:
         working-directory: programa
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # En macOS se firma sin identidad, que no usa ningún secreto; sin eso, no arranca
+          CSC_FOR_PULL_REQUEST: "true"
         run: npm run empaquetar
 
       - name: Instalarlo y que se examine

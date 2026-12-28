@@ -74,6 +74,11 @@ async function guardarMarcas(marcas) {
   if (c) await carpeta.escribirJson('marcas.json', { ...(await carpeta.leerJson('marcas.json', {})), [claveDe(c)]: marcas });
 }
 
+/** Se puede haber cerrado mientras la página calculaba: al desconectar la cuenta, por ejemplo. */
+function laAbierta() {
+  if (!lectura) throw new ErrorDeCorreo('conexion', 'la lectura ya está cerrada');
+  return lectura;
+}
 async function cerrarLectura() {
   const suya = lectura;
   lectura = null;
@@ -126,8 +131,8 @@ const ORDENES = {
     lectura = await Lectura.empezar(c, await marcasDe(c), PORTALES.map((p) => p.dominio));
     return { total: lectura.total };
   },
-  siguienteTanda: () => lectura.siguiente(),
-  apuntarLeido: () => guardarMarcas(lectura.apuntar()),
+  siguienteTanda: () => laAbierta().siguiente(),
+  apuntarLeido: () => guardarMarcas(laAbierta().apuntar()),
   async terminarLectura() {
     if (!lectura) return { completo: false };
     const { marcas } = lectura;
@@ -229,6 +234,7 @@ async function empezar() {
   ventana = await crearVentana(RAIZ, ajustes);
   ventana.on('close', alCerrar);
   ventana.on('closed', () => (ventana = null));
+  ventana.on('session-end', () => (saliendo = true)); // Windows se está apagando: no se le hace esperar
   ventana.on('show', () => bandeja.visto());
 
   if (DIAGNOSTICO) {

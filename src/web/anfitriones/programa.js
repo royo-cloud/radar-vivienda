@@ -32,6 +32,7 @@ const suyo = { cuenta: null, completo: false, ajustes: {}, version: '' };
 const ultima = { cuando: null, fallos: 0, intentos: 0 };
 let leyendo = false;
 let conectando = false;
+let completando = false;
 
 /** Pide algo al otro lado. Si falla, el error trae un `codigo`. */
 async function llamar(orden, ...datos) {
@@ -51,7 +52,7 @@ export const anfitrionPrograma = {
   async cargar() {
     const { partes, historico, cuenta, completo, ajustes, version } = await llamar('cargar');
     Object.assign(suyo, { cuenta, completo, ajustes, version });
-    $('aviso-ejemplo').querySelector('a[href="#datos"]').textContent = 'Conecta tu correo';
+    $('aviso-ejemplo').innerHTML = 'Estás viendo una ciudad inventada. <a href="#datos">Conecta tu correo</a> para ver la tuya, o mira <a href="#barrios">los barrios de Madrid</a>.';
     window.programa.alMandar(obedecer);
     setTimeout(alAbrir);
     const eventos = historico ? tablaAObjetos(leerCsv(historico)) : [];
@@ -177,9 +178,10 @@ async function conectar() {
 /** Qué ha pasado y qué hacer. */
 function motivoDe({ codigo, message }, { servidor } = suyo.cuenta || {}) {
   if (codigo === 'clave') {
-    return servidor === 'imap.gmail.com'
+    const porQue = servidor === 'imap.gmail.com'
       ? 'Google no ha aceptado la contraseña. No vale la de siempre: tiene que ser una de aplicación, de 16 letras. Si has cambiado la de tu cuenta, Google retira las de aplicación y hay que crear otra.'
       : 'El servidor no acepta esa dirección con esa contraseña. Muchos proveedores piden una contraseña de aplicación.';
+    return suyo.cuenta ? `${porQue} En Datos, desconecta el correo y vuelve a conectarlo.` : porQue;
   }
   if (codigo === 'certificado') return `No se ha podido comprobar que ${servidor} sea quien dice, así que no se le ha mandado la contraseña. Suele ser un antivirus o una red de empresa que mira el correo.`;
   if (codigo === 'conexion' || codigo === 'tardanza') return `No se ha podido llegar a ${servidor}. Mira si hay internet y si el servidor está bien escrito. Algunas redes de empresa no dejan pasar el correo.`;
@@ -256,7 +258,7 @@ async function leer({ aMano = false, contestar = false } = {}) {
     pintarCorreo();
     enElMensaje(r.nuevos ? `${cuantos(r.nuevos, 'aviso nuevo', 'avisos nuevos')}.` : estado.ejemplo ? SIN_ALERTAS : 'Al día. No hay avisos nuevos.');
     if (r.nuevos && r.primera && estado.vista === 'datos') location.hash = 'anticipar';
-    await avisar(r.cambios, contestar && !r.primera);
+    await avisar(r.cambios, contestar && !r.primera).catch(() => {}); // el correo está leído igual
   } catch (error) {
     siguiente = await contarFallo(error, aMano);
   }
@@ -271,6 +273,10 @@ const SIN_ALERTAS = 'En este correo no hay alertas de venta de idealista ni de F
 
 /** Un programa que vigila no puede quedarse callado si ya no lee. @returns {Promise<number|null>} segundos hasta el próximo intento */
 async function contarFallo(error, aMano) {
+  if (!suyo.cuenta) { // se ha desconectado a media lectura
+    pintarAviso('');
+    return null;
+  }
   const motivo = motivoDe(error);
   ultima.fallos++;
   const deRed = error.codigo === 'conexion' || error.codigo === 'tardanza';
@@ -319,21 +325,26 @@ async function leerTodo() {
   const { total } = await llamar('empezarLectura');
   /** Cómo estaba cada zona antes de que esta lectura la tocara. */
   const antes = new Map();
-  let datos = estado.ejemplo ? datosVacios() : estado.datos;
+  /** Mientras no llegue nada propio, en pantalla sigue la ciudad inventada. */
+  const deEstreno = datosVacios();
+  const losDatos = () => (estado.ejemplo ? deEstreno : estado.datos);
   let [nuevos, sinGuardar, sinZona] = [0, 0, []];
   const guardarLeido = async () => {
-    if (sinGuardar) for (const parte of ['zonas', 'eventos']) await anfitrionPrograma.guardar(parte, datos[parte]);
+    if (sinGuardar) for (const parte of ['zonas', 'eventos']) await anfitrionPrograma.guardar(parte, estado.datos[parte]);
     sinGuardar = 0;
     await llamar('apuntarLeido');
+    ultima.intentos = 0; // mientras avance, se puede volver a intentar
   };
   try {
     for (let n = 1; ; n++) {
       const tanda = await llamar('siguienteTanda');
-      if (!tanda) break;
+      if (!tanda || !suyo.cuenta) break;
+      const datos = losDatos();
       const r = filasDeMensajes(tanda.mensajes, datos.zonas, sinZona);
       ({ sinZona } = r);
       if (r.filas.length) {
-        if (estado.ejemplo) datos = estrenar(datos);
+        // Los datos propios sustituyen a la ciudad inventada
+        if (estado.ejemplo) Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });
         if (!primera) for (const z of new Set(r.filas.map((f) => zonaDeFila(f, datos.zonas)))) if (z && !antes.has(z.id)) antes.set(z.id, retrato(analisisDe(z).viviendas));
         const suyos = unirFilas(datos.eventos, r.filas);
         nuevos += suyos;
@@ -341,7 +352,7 @@ async function leerTodo() {
       }
       if (primera) pintarAviso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
       if (primera && n % TANDAS_JUNTAS !== 1) continue; // la primera se enseña enseguida
-      if (primera && sinGuardar) enseñar(datos);
+      if (primera && sinGuardar) enseñar();
       await guardarLeido();
     }
     await guardarLeido();
@@ -349,22 +360,17 @@ async function leerTodo() {
     // Se cierra la conexión también si algo ha fallado
     ({ completo: suyo.completo } = await llamar('terminarLectura').catch(() => suyo));
   }
-  if (nuevos) enseñar(datos, primera);
+  if (nuevos) enseñar(primera);
   const cambios = [];
   for (const [id, r] of antes) {
-    const zona = datos.zonas.find((z) => z.id === id);
+    const zona = estado.datos.zonas.find((z) => z.id === id);
     if (zona) cambios.push(...cambiosDesde(r, analisisDe(zona).viviendas).map((c) => ({ ...c, zona: id })));
   }
   return { nuevos, total, primera, cambios };
 }
 
-/** Los datos propios sustituyen a la ciudad inventada. */
-function estrenar(datos) {
-  Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });
-  return datos;
-}
-
-function enseñar(datos, elegir) {
+function enseñar(elegir) {
+  const { datos } = estado;
   completarZonas(datos);
   if (elegir || !datos.zonas.includes(estado.zona)) elegirZona(laQueMasTiene(datos).id);
   else repintar();
@@ -385,7 +391,8 @@ function laQueMasTiene({ zonas, eventos }) {
 
 async function completarConFuentes() {
   const { datos } = estado;
-  if (estado.ejemplo) return;
+  if (estado.ejemplo || completando) return;
+  completando = true;
   const zonas = [estado.zona, ...datos.zonas.filter((z) => z !== estado.zona)];
   let situadas = 0;
   try {
@@ -404,6 +411,7 @@ async function completarConFuentes() {
     enElMensaje(`El servicio de mapas no ha respondido (${error.message}). Se volverá a probar en la próxima lectura.`);
     if (situadas) repintar();
   }
+  completando = false;
   pintarAviso('');
 }
 
@@ -440,25 +448,23 @@ async function avisar(cambios, contestar) {
   if (avisos.length) await llamar('avisar', avisos);
 }
 
-/** De un vistazo, los que conviene mirar. */
-function pintarBandeja() {
-  if (estado.ejemplo || !estado.analisis) {
-    llamar('bandeja', { resumen: suyo.cuenta ? 'Radar de vivienda. Buscando tus alertas' : 'Radar de vivienda. Sin correo conectado', lineas: [] });
-    return;
-  }
+/** De un vistazo, los que conviene mirar. Si el icono falla, la ventana funciona igual. */
+const pintarBandeja = () => void llamar('bandeja', contenidoDeLaBandeja()).catch(() => {});
+function contenidoDeLaBandeja() {
+  if (estado.ejemplo || !estado.analisis) return { resumen: suyo.cuenta ? 'Radar de vivienda. Buscando tus alertas' : 'Radar de vivienda. Sin correo conectado', lineas: [] };
   const { comparables, prevision } = estado.analisis;
   const vivas = enVenta(comparables);
   const bajaran = Math.round(rebajasEsperadas(vivas, prevision).esperadas);
   const buenas = convieneMirar();
   const leido = ultima.cuando ? `. Correo leído a las ${momentoLocal(ultima.cuando).slice(11)}` : '';
-  llamar('bandeja', {
+  return {
     resumen: `${cuantos(vivas.length, 'piso')} en venta${leido}`,
     lineas: [
       { texto: bajaran ? `En 30 días bajarán unos ${num(bajaran)} de ${num(vivas.length)}` : 'No se esperan rebajas en 30 días', orden: { tipo: 'ir', vista: 'anticipar' } },
       { texto: `${buenas.length ? 'A buen precio' : 'Ninguno a buen precio'}${busqueda().pedido ? ', como el que buscas' : ' ahora mismo'}` },
       ...buenas.map(({ v }) => ({ texto: `${eur(v.precio)}  ${nombreDeVivienda(v)}, ${num(v.m2)} m², ${textoDiferencia(v)}`, orden: { tipo: 'abrir', clave: v.clave, zona: estado.zona.id } })),
     ],
-  });
+  };
 }
 
 /* ---------- Versiones ---------- */

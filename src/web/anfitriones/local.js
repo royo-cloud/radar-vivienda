@@ -20,6 +20,8 @@ import { cuantos, num } from '../formato.js';
 const ALMACEN = 'partes';
 const PARTES = ['zonas', 'eventos', 'calles', 'notariado', 'indices', 'notas', 'referencias', 'poligonos', 'fincas'];
 const PAUSA = 250;
+/** Una consulta que falla se deja para otra vez; tres seguidas es que el servicio no contesta. */
+const FALLOS_SEGUIDOS = 3;
 
 /**
  * Base de datos del navegador. Una página creada por la línea de comandos usa la
@@ -278,13 +280,18 @@ export async function situarCalles(zona, avisar) {
   const filas = datos.eventos.filter((f) => zonaDeFila(f, datos.zonas) === zona).map((f) => ({ ...f, zona: zona.nombre, municipio: f.municipio || zona.municipio }));
   const pendientes = callesPorSituar(filas, datos.calles);
   if (!pendientes.length) return { bien: 0, total: 0 };
-  let bien = 0;
+  let [bien, fallos] = [0, 0];
   try {
     for (const [i, calle] of pendientes.entries()) {
       avisar(`Situando ${i + 1} de ${pendientes.length}: ${calle.dir}…`);
-      const fila = await resolverAsincrono(situarCalle(calle), estado.anfitrion.pedirJson);
-      datos.calles.push(fila);
-      if (fila.lat) bien++;
+      try {
+        const fila = await resolverAsincrono(situarCalle(calle), estado.anfitrion.pedirJson);
+        datos.calles.push(fila);
+        if (fila.lat) bien++;
+        fallos = 0;
+      } catch (error) {
+        if (++fallos === FALLOS_SEGUIDOS) throw error;
+      }
     }
   } finally {
     // Lo conseguido se conserva aunque se corte a medias
@@ -331,7 +338,12 @@ async function cargarPoligonos(e) {
 }
 
 async function vaciar() {
-  await estado.anfitrion.vaciar();
+  try {
+    await estado.anfitrion.vaciar();
+  } catch (error) {
+    $('vaciar-mensaje').textContent = `No se han podido borrar (${error.message}).`;
+    return;
+  }
   emitir('vaciar');
   location.hash = '';
   location.reload();

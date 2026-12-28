@@ -29,6 +29,9 @@ export function deEstosRemitentes(dominios) {
   return resto.reduce((todos, uno) => `OR ${uno} ${todos}`, primero);
 }
 
+/** Lo mismo, dicho como en el buscador de Gmail. */
+export const deEstosEnGmail = (dominios) => `X-GM-RAW ${entreComillas(`from:(${dominios.join(' OR ')})`)}`;
+
 const tandas = (numeros) => Array.from({ length: Math.ceil(numeros.length / EN_CADA_TANDA) }, (_, i) => numeros.slice(i * EN_CADA_TANDA, (i + 1) * EN_CADA_TANDA));
 
 /**
@@ -59,7 +62,7 @@ export class Lectura {
     lectura.#marcas = structuredClone(marcas);
     try {
       await buzon.entrar(cuenta.usuario, cuenta.clave);
-      await lectura.#planear(carpetasDeAlertas(await buzon.carpetas()), deEstosRemitentes(dominios));
+      await lectura.#planear(carpetasDeAlertas(await buzon.carpetas()), dominios);
     } catch (error) {
       await buzon.salir();
       throw error;
@@ -67,14 +70,28 @@ export class Lectura {
     return lectura;
   }
 
-  async #planear(carpetas, remitentes) {
+  /** Los números de los mensajes de los portales entre `desde` y `hasta`. */
+  async #buscar(desde, hasta, dominios) {
+    const criterio = deEstosRemitentes(dominios);
+    if (this.#buzon.esGmail) {
+      // Gmail busca por palabras y no por trozos: se pide de las dos maneras y se suma
+      try {
+        return await this.#buzon.buscar(`UID ${desde}:${hasta} OR ${deEstosEnGmail(dominios)} ${criterio}`);
+      } catch (error) {
+        if (error.codigo !== 'servidor') throw error;
+      }
+    }
+    return this.#buzon.buscar(`UID ${desde}:${hasta} ${criterio}`);
+  }
+
+  async #planear(carpetas, dominios) {
     const antiguos = [];
     for (const { nombre } of carpetas) {
       const { validez, siguiente } = await this.#buzon.abrir(nombre);
       this.#abierta = nombre;
       let marca = this.#marcas[nombre];
       const primera = !marca || marca.validez !== validez;
-      const buscar = (desde, hasta) => this.#buzon.buscar(`UID ${desde}:${hasta} ${remitentes}`);
+      const buscar = (desde, hasta) => this.#buscar(desde, hasta, dominios);
       if (primera) {
         // Un servidor que no dice qué número toca: el mayor que haya
         const techo = siguiente ? siguiente - 1 : Math.max(0, ...(await buscar(1, '*')));

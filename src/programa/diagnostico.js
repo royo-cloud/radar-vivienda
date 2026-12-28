@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import tls from 'node:tls';
 import { Notification, app } from 'electron';
+import { autoridades } from './imap.js';
 import { PAGINA } from './ventana.js';
 
 /**
@@ -68,10 +69,11 @@ export async function diagnosticar({ ventana, carpeta, cuenta, bandeja, arranque
     return 'ok';
   });
   await probar('pone el icono junto al reloj', () => bandeja.poner({ resumen: 'Diagnóstico', lineas: [{ texto: 'Una & otra', orden: { tipo: 'ir', vista: 'mapa' } }] }));
-  await probar('conoce los certificados del sistema', () => {
-    const n = tls.getCACertificates('system').length;
-    exigir(n > 0, 'ninguno');
-    return n;
+  await probar('puede comprobar quién es un servidor', () => {
+    const ca = autoridades();
+    exigir(ca && ca.length > tls.rootCertificates.length, 'no ve los certificados del sistema');
+    tls.createSecureContext({ ca }); // uno estropeado lo impediría todo
+    return ca.length;
   });
   // Lo que sigue depende de los permisos de cada equipo: se apunta, pero no cuenta como fallo
   arranque.poner(true);

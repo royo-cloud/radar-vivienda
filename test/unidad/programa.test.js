@@ -14,6 +14,7 @@ import { guardarCuentaEn, limpiarClave } from '../../src/programa/cuenta.js';
 import { Buzon, entreComillas, rangos, separarRespuestas, sinCifrar } from '../../src/programa/imap.js';
 import { esPosterior } from '../../src/programa/version.js';
 import { textoDeCambio } from '../../src/web/formato.js';
+import { certificadoPropio } from '../apoyo/certificado.js';
 import { comoEml } from '../apoyo/ciudad.js';
 import { analizarDemo, demo, filasDemo, zonaDemo } from '../apoyo/demo.js';
 import { servirCorreo } from '../apoyo/imap.js';
@@ -143,6 +144,30 @@ test('se entiende con servidores que dicen menos', async () => {
   mensajes.push(comoEml(filasDemo[50]));
   assert.equal((await leer(cuenta, r.marcas)).mensajes.length, 1);
   assert.ok(s.ordenes.includes('LOGIN'));
+});
+
+test('en Gmail usa su buscador y, si no lo admite, el de todos', async () => {
+  const mensajes = filasDemo.slice(0, 30).map(comoEml).concat(personal);
+  for (const gmail of ['entiende', 'protesta']) {
+    const { s, cuenta } = await servir({ carpetas: { INBOX: { mensajes: [] }, '[Gmail]/Todos': { marcas: '\\All', mensajes } }, gmail });
+    assert.equal((await leer(cuenta, {})).mensajes.length, 30, gmail);
+    assert.ok(s.ordenes.some((o) => /^UID SEARCH UID 1:31 OR X-GM-RAW "from:\(idealista\.com OR fotocasa\.es\)" OR FROM /.test(o)), s.ordenes.join('\n'));
+    assert.ok(!s.ordenes.includes('EXAMINE "INBOX"'), 'con la carpeta de todos basta');
+  }
+});
+
+test('no manda la contraseña a quien no puede demostrar quién es', async () => {
+  const certificado = certificadoPropio();
+  const { s, cuenta } = await servir({ carpetas: { INBOX: { mensajes: [comoEml(filasDemo[0])] } }, certificado });
+  await assert.rejects(Buzon.conectar({ ...cuenta, cifrado: true }), (e) => e.codigo === 'certificado');
+  assert.deepEqual(s.ordenes, [], 'ni una orden');
+  // Con uno en el que se confía, pero a nombre de otro
+  await assert.rejects(Buzon.conectar({ ...cuenta, servidor: '127.0.0.2', cifrado: true, ca: [certificado.cert] }), (e) => ['certificado', 'conexion'].includes(e.codigo));
+  assert.deepEqual(s.ordenes, []);
+  const b = await Buzon.conectar({ ...cuenta, servidor: 'localhost', cifrado: true, ca: [certificado.cert] });
+  await b.entrar(YO.usuario, YO.clave);
+  assert.equal((await b.carpetas()).length, 1);
+  await b.salir();
 });
 
 test('cada fallo dice de qué es', async () => {
