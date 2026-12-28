@@ -129,7 +129,7 @@ export const anfitrionLocal = {
 
   iniciarConexion(contenedor) {
     const conCarga = anfitrionLocal.zonasEditables;
-    pintarConexion(contenedor, { titulo: 'Añadir correos', carga: conCarga ? ZONA_DE_CARGA : DESDE_LA_ORDEN, conCarga, sitio: 'de este navegador' });
+    pintarConexion(contenedor, { titulo: 'Añadir correos', carga: conCarga ? ZONA_DE_CARGA : DESDE_LA_ORDEN, conCarga, fuentes: 'Solo cuando pulsas, y solo se envía esto', sitio: 'de este navegador' });
   },
 };
 
@@ -138,13 +138,13 @@ export const anfitrionLocal = {
  * fuentes oficiales y borrarlo todo.
  *
  * @param {HTMLElement} contenedor
- * @param {{titulo: string, carga: string, conCarga: boolean, sitio: string}} textos
+ * @param {{titulo: string, carga: string, conCarga: boolean, fuentes: string, sitio: string}} textos
  */
-export function pintarConexion(contenedor, { titulo, carga, conCarga, sitio }) {
+export function pintarConexion(contenedor, { titulo, carga, conCarga, fuentes, sitio }) {
   contenedor.innerHTML = `<h3>${titulo}</h3>
       ${carga}
       <h3>Completar la zona con fuentes oficiales</h3>
-      <p>Solo cuando pulsas, y solo se envía esto: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
+      <p>${fuentes}: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
       <div class="acciones"><button id="situar">Situar las calles (IGN)</button><button id="traer-ine">Traer el índice de precios (INE)</button></div>
       <label class="casilla"><input type="checkbox" id="notariado-acepto">Acepto las condiciones del Notariado: uso personal, sin fines comerciales y sin difundir sus datos. Se consulta la capa de su mapa, que no es un servicio pensado para programas y puede cerrarse</label>
       <div class="acciones"><button id="traer-notariado" disabled>Traer los precios escriturados</button></div>

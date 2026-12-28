@@ -83,6 +83,7 @@ export const anfitrionPrograma = {
       titulo: 'Añadir correos a mano',
       carga: `<p>Una copia del buzón (<code>.mbox</code>), el <code>.zip</code> de Google Takeout, correos sueltos (<code>.eml</code>), un histórico en <code>.csv</code> o una copia de seguridad.</p>${RECUADRO_DE_CARGA}`,
       conCarga: true,
+      fuentes: 'Con la casilla de arriba marcada, las calles y el índice llegan solos; aquí se piden a mano. Solo se envía esto',
       sitio: 'de este ordenador',
     });
   },
@@ -238,6 +239,11 @@ function pintarAviso(texto, boton) {
 }
 
 const enElMensaje = (texto) => $('correo-mensaje') && ($('correo-mensaje').textContent = texto);
+/** En los dos sitios: quien acaba de conectar está mirando el formulario, más abajo. */
+function contarProgreso(texto) {
+  pintarAviso(texto);
+  enElMensaje(texto);
+}
 
 /**
  * Una lectura a la vez: el reloj, el icono y el botón pueden coincidir.
@@ -321,7 +327,7 @@ function repintar() {
  */
 async function leerTodo() {
   const primera = !suyo.completo;
-  if (primera) pintarAviso('Buscando tus alertas…');
+  if (primera) contarProgreso('Buscando tus alertas…');
   const { total } = await llamar('empezarLectura');
   /** Cómo estaba cada zona antes de que esta lectura la tocara. */
   const antes = new Map();
@@ -350,7 +356,7 @@ async function leerTodo() {
         nuevos += suyos;
         sinGuardar += suyos;
       }
-      if (primera) pintarAviso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
+      if (primera) contarProgreso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
       if (primera && n % TANDAS_JUNTAS !== 1) continue; // la primera se enseña enseguida
       if (primera && sinGuardar) enseñar();
       await guardarLeido();

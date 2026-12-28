@@ -249,6 +249,7 @@ async function empezar() {
 }
 
 app.setAppUserModelId(IDENTIDAD);
+app.commandLine.appendSwitch('lang', 'es'); // los botones del sistema, en el idioma de la página
 declararProtocolo();
 if (app.requestSingleInstanceLock()) {
   app.on('second-instance', mostrar);

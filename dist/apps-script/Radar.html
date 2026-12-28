@@ -5122,7 +5122,7 @@ const anfitrionLocal = {
 
   iniciarConexion(contenedor) {
     const conCarga = anfitrionLocal.zonasEditables;
-    pintarConexion(contenedor, { titulo: 'Añadir correos', carga: conCarga ? ZONA_DE_CARGA : DESDE_LA_ORDEN, conCarga, sitio: 'de este navegador' });
+    pintarConexion(contenedor, { titulo: 'Añadir correos', carga: conCarga ? ZONA_DE_CARGA : DESDE_LA_ORDEN, conCarga, fuentes: 'Solo cuando pulsas, y solo se envía esto', sitio: 'de este navegador' });
   },
 };
 
@@ -5131,13 +5131,13 @@ const anfitrionLocal = {
  * fuentes oficiales y borrarlo todo.
  *
  * @param {HTMLElement} contenedor
- * @param {{titulo: string, carga: string, conCarga: boolean, sitio: string}} textos
+ * @param {{titulo: string, carga: string, conCarga: boolean, fuentes: string, sitio: string}} textos
  */
-function pintarConexion(contenedor, { titulo, carga, conCarga, sitio }) {
+function pintarConexion(contenedor, { titulo, carga, conCarga, fuentes, sitio }) {
   contenedor.innerHTML = `<h3>${titulo}</h3>
       ${carga}
       <h3>Completar la zona con fuentes oficiales</h3>
-      <p>Solo cuando pulsas, y solo se envía esto: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
+      <p>${fuentes}: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
       <div class="acciones"><button id="situar">Situar las calles (IGN)</button><button id="traer-ine">Traer el índice de precios (INE)</button></div>
       <label class="casilla"><input type="checkbox" id="notariado-acepto">Acepto las condiciones del Notariado: uso personal, sin fines comerciales y sin difundir sus datos. Se consulta la capa de su mapa, que no es un servicio pensado para programas y puede cerrarse</label>
       <div class="acciones"><button id="traer-notariado" disabled>Traer los precios escriturados</button></div>
@@ -5950,6 +5950,7 @@ const anfitrionPrograma = {
       titulo: 'Añadir correos a mano',
       carga: `<p>Una copia del buzón (<code>.mbox</code>), el <code>.zip</code> de Google Takeout, correos sueltos (<code>.eml</code>), un histórico en <code>.csv</code> o una copia de seguridad.</p>${RECUADRO_DE_CARGA}`,
       conCarga: true,
+      fuentes: 'Con la casilla de arriba marcada, las calles y el índice llegan solos; aquí se piden a mano. Solo se envía esto',
       sitio: 'de este ordenador',
     });
   },
@@ -6105,6 +6106,11 @@ function pintarAviso(texto, boton) {
 }
 
 const enElMensaje = (texto) => $('correo-mensaje') && ($('correo-mensaje').textContent = texto);
+/** En los dos sitios: quien acaba de conectar está mirando el formulario, más abajo. */
+function contarProgreso(texto) {
+  pintarAviso(texto);
+  enElMensaje(texto);
+}
 
 /**
  * Una lectura a la vez: el reloj, el icono y el botón pueden coincidir.
@@ -6188,7 +6194,7 @@ function repintar() {
  */
 async function leerTodo() {
   const primera = !suyo.completo;
-  if (primera) pintarAviso('Buscando tus alertas…');
+  if (primera) contarProgreso('Buscando tus alertas…');
   const { total } = await llamar('empezarLectura');
   /** Cómo estaba cada zona antes de que esta lectura la tocara. */
   const antes = new Map();
@@ -6217,7 +6223,7 @@ async function leerTodo() {
         nuevos += suyos;
         sinGuardar += suyos;
       }
-      if (primera) pintarAviso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
+      if (primera) contarProgreso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
       if (primera && n % TANDAS_JUNTAS !== 1) continue; // la primera se enseña enseguida
       if (primera && sinGuardar) enseñar();
       await guardarLeido();
