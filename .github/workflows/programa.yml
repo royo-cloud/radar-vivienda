@@ -1,7 +1,9 @@
 name: Programa
 
 # Hace los instaladores de Windows y macOS, cada uno en su sistema, los instala y le pide al
-# programa que se examine. Al publicar una versión, version.yml los recoge de aquí.
+# programa que se examine. El de macOS vale para los dos tipos de Mac y se hace y se prueba en
+# ambos: así, si GitHub no tiene libre una máquina de un tipo, sirve el de la otra. Al publicar
+# una versión, version.yml los recoge de aquí.
 on:
   push:
     branches: [main]
@@ -29,6 +31,7 @@ jobs:
         include:
           - { nombre: Windows, sistema: windows-latest, instalador: Radar-de-vivienda-Windows.exe }
           - { nombre: Mac, sistema: macos-latest, instalador: Radar-de-vivienda-Mac.dmg }
+          - { nombre: Mac con Intel, sistema: macos-15-intel, instalador: Radar-de-vivienda-Mac.dmg }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,11 +77,6 @@ jobs:
           lipo -archs "$app/Contents/MacOS/Radar de vivienda"
           "$app/Contents/MacOS/Radar de vivienda" --diagnostico="$PWD/informe" || fallo=1
           cat informe/diagnostico.json
-          # La mitad para Intel, si la máquina sabe ejecutarla
-          if arch -x86_64 /usr/bin/true 2> /dev/null; then
-            arch -x86_64 "$app/Contents/MacOS/Radar de vivienda" --diagnostico="$PWD/informe/intel" || fallo=1
-            cat informe/intel/diagnostico.json
-          fi
           exit ${fallo:-0}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
