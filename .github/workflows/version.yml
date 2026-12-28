@@ -49,7 +49,10 @@ jobs:
     uses: ./.github/workflows/programa.yml
 
   instaladores:
-    needs: programa
+    needs: [publicar, programa]
+    # A veces GitHub tarda en dar una máquina Mac, y desiste: se adjunta lo que haya. Con
+    # «Re-run failed jobs», en Actions, se hace lo que falte
+    if: ${{ !cancelled() && needs.publicar.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

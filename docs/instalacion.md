@@ -20,7 +20,7 @@ Entra en tu correo, lee tus alertas desde la primera y guarda el histórico en t
 1. Descárgalo para [Windows](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Windows.exe) o para [Mac](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Mac.dmg), con procesador Apple o Intel.
 2. Ábrelo. La primera vez, el sistema [te va a avisar](#por-qué-avisa-el-sistema).
 3. Pulsa **Conecta tu correo** y escribe tu dirección. Te dirá cómo conseguir una [contraseña de aplicación](#la-contraseña-de-aplicación).
-4. Pulsa **Conectar**. Los correos más recientes se leen primero: en un minuto ya hay algo que mirar, y unos miles tardan varios.
+4. Pulsa **Conectar**. Los correos más recientes se leen primero, así que enseguida hay algo que mirar. Si son miles, el resto tarda unos minutos.
 
 Al cerrar la ventana sigue junto al reloj, leyendo. En Windows 11 el icono puede estar detrás de la flecha **^**. Con el botón derecho se ven los pisos que conviene mirar, y **Salir** lo cierra del todo. Si el ordenador ha estado apagado, al abrirlo lee lo que se perdió.
 
