@@ -2,6 +2,26 @@
 
 Este archivo sigue el formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-12-28
+
+Un programa para Windows y Mac: se instala, se conecta el correo y se queda vigilando.
+
+`Radar-de-vivienda-Windows.exe` y `Radar-de-vivienda-Mac.dmg` están en los archivos de esta versión. No van firmados, así que el sistema avisa la primera vez: [cómo abrirlos](https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#por-qué-avisa-el-sistema).
+
+### Añadido
+
+- **El programa.** Entra en tu correo con una contraseña de aplicación, sin poder cambiar nada, lee tus alertas desde la primera y después mira cada media hora. Vale para Gmail, iCloud, Yahoo y cualquier correo con IMAP.
+- Avisos cuando sale o baja un piso a buen precio y como el que buscas en Anticipar, o cuando cambia uno marcado como «Me interesa». Al pulsarlos se abre su ficha.
+- Un icono junto al reloj con los pisos que conviene mirar y las rebajas que se esperan.
+- El histórico, en una carpeta de tu ordenador: un CSV, con una copia de cada uno de los últimos diez días que cambió. La contraseña la cifra el sistema.
+- Las calles se sitúan solas en el mapa y el índice del INE llega sin pedirlo, si se deja marcado al conectar.
+- Los instaladores los hace GitHub a partir del código, se prueban en cada sistema y llevan un certificado de procedencia.
+
+### Cambiado
+
+- Para quien añada un portal: ahora declara también su `dominio`.
+- Para quien escriba un anfitrión: ahora lleva también `vaciar`.
+
 ## [1.1.0] - 2026-12-27
 
 El histórico sirve para anticipar, y el Radar sirve desde el primer día.
@@ -47,5 +67,6 @@ Primera versión pública.
 - Exportación a GeoLibre, GeoJSON y CSV, informe imprimible y copia de seguridad completa.
 - Ciudad inventada de demostración.
 
+[1.2.0]: https://github.com/royo-cloud/radar-vivienda/releases/tag/v1.2.0
 [1.1.0]: https://github.com/royo-cloud/radar-vivienda/releases/tag/v1.1.0
 [1.0.0]: https://github.com/royo-cloud/radar-vivienda/releases/tag/v1.0.0

@@ -1,6 +1,6 @@
 # Añadir un portal
 
-Un portal es un archivo en `src/portales/` que sabe leer sus correos. Con él funciona todo lo demás: el recolector, la página y la línea de comandos. No hace falta tocar nada más.
+Un portal es un archivo en `src/portales/` que sabe leer sus correos. Con él funciona todo lo demás: el programa, el recolector, la página y la línea de comandos. No hace falta tocar nada más.
 
 - [El contrato](#el-contrato)
 - [Paso a paso](#paso-a-paso)
@@ -15,6 +15,7 @@ En [`demo/correos`](../demo/correos) hay un ejemplo inventado de cada tipo de co
 export const miPortal = {
   id: 'p', // una letra que no use otro portal
   nombre: 'Mi Portal',
+  dominio: 'miportal.example', // con él busca sus correos el programa de escritorio
 
   /** ¿Es suyo este remitente? Con el dominio entero, para que no cuele uno parecido. */
   esSuyo: (de) => /@([\w-]+\.)*miportal\.example(?![\w.-])/i.test(de),

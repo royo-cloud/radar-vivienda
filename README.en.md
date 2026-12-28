@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <b><a href="https://royo-cloud.github.io/radar-vivienda/">Try the demo</a></b> ·
+  <b><a href="docs/instalacion.md#programa-para-windows-y-mac">Download for Windows and Mac</a></b> ·
+  <a href="https://royo-cloud.github.io/radar-vivienda/">Try the demo</a> ·
   <a href="README.md">Español</a>
 </p>
 
@@ -20,9 +21,9 @@ None of this is on any portal or in any statistic: it comes from your own histor
 
 ## What it does
 
+- **Keeps watch for you.** The Windows and Mac app reads your mail every half hour and notifies you when a home like the one you want is listed or drops to a good price.
 - **Anticipates price cuts.** It counts how often homes in your area drop, depending on how long the price has been still and how many cuts came before, and gives each one a 30-day probability. Then it goes back in time and checks whether its forecasts came true.
 - **Tells you whether to hurry**: what waiting a month saves on average, the odds that the home will be gone, and how often one just as good comes up.
-
 - **Merges relisted homes.** The same flat posted three times counts once, with all its days on market and all its price cuts.
 - **Values every home and shows its working.** It picks the ten closest comparables, adjusts their prices for what sets them apart, and cross-checks with a hedonic regression. Every valuation comes with a range and a confidence level.
 - **Measures its own error** in your area, using the metrics of the Bank of Spain and the IAAO (International Association of Assessing Officers).
@@ -30,14 +31,15 @@ None of this is on any portal or in any statistic: it comes from your own histor
 - **Does the sums**: transfer tax by region, fees, refurbishment, what the bank would lend if the appraisal comes in low, and rental yield.
 - **Useful from the first email.** While your history is short it starts from what is already known: what each feature is worth, measured on 147,536 homes, and published market figures. In Madrid, also the notarial prices of its 135 neighbourhoods, which you can browse without any alerts.
 - **Works anywhere in Spain.** Each alert is an area.
-- **Stays yours.** No server, no account, no runtime dependencies. It never visits the portals: it only reads what they emailed you.
+- **Stays yours.** No server, no account, no third-party packages. It never visits the portals: it only reads what they emailed you.
 
 ## Get started
 
 | I want to… | Do this |
 | --- | --- |
+| Have it update itself and notify me | Download the app for [Windows](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Windows.exe) or [Mac](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Mac.dmg) and connect your mail with an app password: Gmail, iCloud, Yahoo or any IMAP server ([steps](docs/instalacion.md#programa-para-windows-y-mac)). The installers are not signed, so the system will warn you |
 | See it | Open the [demo](https://royo-cloud.github.io/radar-vivienda/), or [download `radar.html`](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/radar.html) and open it |
-| Keep it up to date automatically | Gmail: one Google Sheet and [three files to paste](docs/instalacion.md#recolector-para-gmail) |
+| Have it work with my computer off | Gmail: one Google Sheet and [three files to paste](docs/instalacion.md#recolector-para-gmail) |
 | Load an export of my mail | [Download `radar.html`](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/radar.html), open it and drop the Google Takeout `.zip`, an `.mbox` or `.eml` files in the “Datos” tab |
 | Use the command line | `npx github:royo-cloud/radar-vivienda importar alertas.mbox --situar` (needs Node 22+ and Git) |
 
@@ -60,7 +62,7 @@ This is error against **asking** prices, not sale prices, and it is **not an app
 
 ## Privacy
 
-Everything stays in your browser, your own Google Sheet or your disk. The only outgoing requests go to official sources (the national street directory, land registry and statistics office, plus the notaries' price map if you opt in) and carry street names or postcodes, never your emails. In `radar.html` a strict content security policy enforces it; the page served by Google cannot carry one. Details in [privacidad.md](docs/privacidad.md).
+Everything stays in your browser, your own Google Sheet or your disk. The only outgoing requests go to official sources (the national street directory, land registry and statistics office, plus the notaries' price map if you opt in) and carry street names or postcodes, never your emails. The desktop app also connects to your mail server, read-only, and asks GitHub at start-up and once a day whether there is a newer version. In `radar.html` a strict content security policy enforces it; the page served by Google cannot carry one. Details in [privacidad.md](docs/privacidad.md).
 
 ## Contributing
 

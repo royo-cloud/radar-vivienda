@@ -20,6 +20,7 @@ test('todos los portales cumplen el contrato', () => {
     assert.match(p.gmail.deAlerta('Mi alerta'), /Mi alerta/);
     assert.equal(p.esSuyo('Otro <hola@example.com>'), false);
     assert.equal(p.esSuyo(`Timo <hola@${p.gmail.conAlerta.match(/@(\S+)/)[1]}.example.com>`), false, 'no se deja engañar por un dominio parecido');
+    assert.ok(p.esSuyo(`X <x@${p.dominio}>`), 'su dominio es suyo');
     assert.equal(portalPorId(p.id), p);
   }
 });

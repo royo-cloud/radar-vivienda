@@ -63,7 +63,7 @@ p { margin: 0.5em 0; max-width: 70ch; }
 a { color: var(--acento); }
 small { font-size: 14px; font-weight: 400; color: var(--sub); }
 code { overflow-wrap: anywhere; }
-ul { padding-left: 1.2em; }
+ul, ol { padding-left: 1.4em; }
 li { margin: 0.35em 0; max-width: 72ch; }
 summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 500; }
 a:focus-visible, :is(button, input, select, textarea, summary):focus-visible, .soltar:focus-within { outline: 3px solid var(--s1); outline-offset: 2px; }
@@ -100,6 +100,9 @@ nav a[aria-current] { border-color: #fff; font-weight: 700; }
 nav a:focus-visible { outline-color: #fff; outline-offset: -4px; }
 .ficha:focus { outline: none; } /* recibe el foco al abrirse, pero no es un control */
 #aviso-ejemplo { max-width: none; margin: 22px auto 0; padding: 8px 16px; width: fit-content; background: var(--aviso); border-radius: 8px; }
+.recuadro { max-width: none; padding: 8px 16px; background: var(--aviso); border-radius: 8px; }
+.recuadro.suelto { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; width: fit-content; max-width: calc(100% - 24px); margin: 22px auto 0; }
+.recuadro button { min-height: 38px; padding: 4px 12px; font-size: 15px; }
 
 main { padding-block: 24px 64px; }
 main section > h2:first-child { margin-bottom: 4px; }
@@ -279,7 +282,7 @@ svg text.destacado { fill: var(--ink); font-weight: 700; }
     </nav>
   </div>
 </header>
-<aside id="aviso-ejemplo" hidden>Estás viendo una ciudad inventada. <a href="#datos">Carga tus alertas</a> para ver la tuya, o mira <a href="#barrios">los barrios de Madrid</a>.</aside>
+<aside id="aviso-ejemplo" hidden>Estás viendo una ciudad inventada. Para ver la tuya, <a href="#datos">carga tus alertas</a> o instala <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#programa-para-windows-y-mac" target="_blank" rel="noopener noreferrer">el programa que las lee solo</a>. También puedes mirar <a href="#barrios">los barrios de Madrid</a>.</aside>
 
 <main class="ancho">
   <section id="vista-anticipar" hidden>
@@ -403,7 +406,7 @@ svg text.destacado { fill: var(--ink); font-weight: 700; }
         <h3>Llevártelo</h3>
         <p>El proyecto se abre en <a href="https://web.geolibre.app" target="_blank" rel="noopener noreferrer">GeoLibre</a>, un visor de mapas libre, con los colores, los filtros y las fichas ya montados. El CSV lleva los avisos de todas tus zonas.</p>
         <div class="acciones"><button id="exportar-geolibre">Proyecto de GeoLibre</button><button id="exportar-geojson">GeoJSON</button><button id="exportar-csv">CSV</button></div>
-        <p>La copia de seguridad lo guarda todo: avisos, notas, costes y calles situadas. Para recuperarla, arrástrala donde se añaden los correos en <code>radar.html</code>.</p>
+        <p>La copia de seguridad lo guarda todo: avisos, notas, costes y calles situadas. Para recuperarla, arrástrala donde se añaden los correos, en <code>radar.html</code> o en el programa.</p>
         <div class="acciones"><button id="exportar-copia">Copia de seguridad</button></div>
         <p class="mensaje" id="exportar-mensaje" aria-live="polite"></p>
       </div>
@@ -3551,11 +3554,12 @@ function referenciasDelBarrio(barrio) {
 /** Un dato de las notas del usuario, por vivienda; sin las que no lo tienen. */
 const deLasNotas = (dato) => Object.fromEntries(Object.entries(estado.datos.notas).map(([k, n]) => [k, n && dato(n)]).filter(([, x]) => x));
 
-function analizar() {
-  const { datos, zona, hoy } = estado;
+/** El análisis de una zona, esté o no en pantalla. */
+function analisisDe(zona) {
+  const { datos, hoy } = estado;
   const filas = deLaZona(datos.eventos, zona, datos.zonas);
   const referencias = referenciasDe(zona);
-  estado.analisis = analizarZona({
+  return analizarZona({
     filas,
     zona,
     hoy,
@@ -3571,7 +3575,7 @@ function analizar() {
 
 /** Repite todo el cálculo de la zona actual: han cambiado sus avisos, sus calles o un portal. */
 function recalcular() {
-  analizar();
+  estado.analisis = analisisDe(estado.zona);
   emitir('analisis', estado.analisis);
 }
 
@@ -3585,8 +3589,7 @@ function actualizarReferencias() {
 function elegirZona(id) {
   estado.zona = estado.datos.zonas.find((z) => z.id === id) || estado.datos.zonas[0] || null;
   estado.abierta = null;
-  estado.analisis = null;
-  if (estado.zona) analizar();
+  estado.analisis = estado.zona ? analisisDe(estado.zona) : null;
   emitir('zona', estado.zona);
 }
 
@@ -3604,7 +3607,7 @@ async function guardar(parte, clave) {
   }
 }
 
-return { estado, escuchar, emitir, datosVacios, referenciasDe, referenciasDelBarrio, recalcular, actualizarReferencias, elegirZona, buscarVivienda, guardar };
+return { estado, escuchar, emitir, datosVacios, referenciasDe, referenciasDelBarrio, analisisDe, recalcular, actualizarReferencias, elegirZona, buscarVivienda, guardar };
 })();
 
 /* ========== src/web/formato.js ========== */
@@ -3695,6 +3698,15 @@ function textoDiferencia(v) {
   return `${pct(Math.abs(v.diferencia))} por ${v.diferencia < 0 ? 'debajo' : 'encima'}`;
 }
 
+/** «Baja un 4,1 %, a 355.000 €: Brújula, 3 hab., 80 m². 11 % por debajo de su valor.» */
+function textoDeCambio({ v, que, antes }) {
+  const piso = `${nombreDeVivienda(v)}, ${rasgosDeVivienda(v).replace(', planta sin indicar', '')}`;
+  if (que === 'retirada') return `Se ha retirado uno que te interesa: ${piso}, a ${eur(v.precio)}.`;
+  const entrada = que === 'baja' ? `Baja un ${pct(1 - v.precio / antes, 1)}, a` : { sale: 'Sale a', aparece: 'En venta por', vuelve: 'Vuelve a salir a' }[que];
+  const diferencia = v.valor && !v.sospechosa && !v.exclusion ? textoDiferencia(v) : '';
+  return `${entrada} ${eur(v.precio)}: ${piso}.${diferencia && ` ${diferencia}${diferencia.includes(' por ') ? ' de su valor' : ''}.`}`;
+}
+
 /** Color de una vivienda en el mapa y en la lista. */
 function colorDeVivienda(v) {
   const d = v.diferencia;
@@ -3711,7 +3723,7 @@ function textoDeSenal(s) {
 
 const M2_PATRON = M2_REFERENCIA;
 
-return { num, fijo, cuantos, diasEnVenta, eur, eurM2, miles, pct, pctConSigno, coeficiente, fecha, mesCorto, eurCorto, planta, calleCorta, nombreDeVivienda, rasgosDeVivienda, textoDiferencia, colorDeVivienda, textoDeSenal, M2_PATRON };
+return { num, fijo, cuantos, diasEnVenta, eur, eurM2, miles, pct, pctConSigno, coeficiente, fecha, mesCorto, eurCorto, planta, calleCorta, nombreDeVivienda, rasgosDeVivienda, textoDiferencia, textoDeCambio, colorDeVivienda, textoDeSenal, M2_PATRON };
 })();
 
 /* ========== src/correo/html.js ========== */
@@ -3901,6 +3913,7 @@ const RE_RESUMEN = /Resumen de tu búsqueda\n(.+?) (Venta|Alquiler)\b/;
 const fotocasa = {
   id: 'f',
   nombre: 'Fotocasa',
+  dominio: 'fotocasa.es',
 
   esSuyo: (de) => /@([\w-]+\.)*fotocasa\.es(?![\w.-])/i.test(de),
 
@@ -4018,6 +4031,7 @@ const RE_TITULO_DE_AJENOS = /^(?:recomendaciones|(?:otros |más )?(?:anuncios|pi
 const idealista = {
   id: 'i',
   nombre: 'idealista',
+  dominio: 'idealista.com',
 
   /** El dominio entero: «idealista.com.example.com» no es idealista. */
   esSuyo: (de) => /@([\w-]+\.)*idealista\.com(?![\w.-])/i.test(de),
@@ -4329,12 +4343,14 @@ function pareceDePortal(texto) {
 /**
  * @param {string[]} mensajes textos .eml completos
  * @param {import('../nucleo/zonas.js').Zona[]} zonas se amplía con las zonas nuevas que aparezcan
- * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, reenviados: number, ilegibles: number}}
+ * @param {import('../nucleo/tipos.js').Aviso[]} [deAntes] los que en la tanda anterior se quedaron sin zona
+ * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinZona: import('../nucleo/tipos.js').Aviso[], sinAnuncios: number, reenviados: number, ilegibles: number}}
  */
-function filasDeMensajes(mensajes, zonas) {
+function filasDeMensajes(mensajes, zonas, deAntes = []) {
   const filas = [];
   const zonasNuevas = new Set();
-  const pendientes = [];
+  const pendientes = deAntes.slice();
+  const sinZona = [];
   let sinAnuncios = 0;
   let reenviados = 0;
   let ilegibles = 0;
@@ -4369,8 +4385,9 @@ function filasDeMensajes(mensajes, zonas) {
   for (const e of pendientes) {
     const zona = asignarZona(e, zonas);
     if (zona) apuntar(e, zona);
+    else sinZona.push(e);
   }
-  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, reenviados, ilegibles };
+  return { filas, zonasNuevas: [...zonasNuevas], sinZona, sinAnuncios, reenviados, ilegibles };
 }
 
 /** Lo manda otra persona, pero dentro cita a un portal: al reenviarlo se pierden los datos que se leen. */
@@ -4655,7 +4672,7 @@ async function importarArchivos(archivos, datos, avisar = () => {}) {
 
   for (const archivo of archivos) await intentar(archivo.nombre, () => leerArchivo(archivo));
   completarZonas(datos); // antes de los correos: así caen en las zonas que traiga el histórico
-  const { filas, ...cuenta } = filasDeMensajes(mensajes, datos.zonas);
+  const { filas, sinZona, ...cuenta } = filasDeMensajes(mensajes, datos.zonas);
   r.dePortales = mensajes.length;
   r.nuevos += unirFilas(datos.eventos, filas);
   return { ...r, ...cuenta };
@@ -4996,6 +5013,8 @@ const { cuantos, num } = web_formato;
 const ALMACEN = 'partes';
 const PARTES = ['zonas', 'eventos', 'calles', 'notariado', 'indices', 'notas', 'referencias', 'poligonos', 'fincas'];
 const PAUSA = 250;
+/** Una consulta que falla se deja para otra vez; tres seguidas es que el servicio no contesta. */
+const FALLOS_SEGUIDOS = 3;
 
 /**
  * Base de datos del navegador. Una página creada por la línea de comandos usa la
@@ -5048,6 +5067,12 @@ async function leerGuardados() {
   return guardados;
 }
 
+/** La ciudad inventada. */
+function datosDeEjemplo() {
+  const { hoy, ...demo } = incrustados('datos-demo') || {};
+  return { datos: { ...datosVacios(), ...demo }, ejemplo: true, hoy: hoy || fechaLocal(new Date()) };
+}
+
 /** Los avisos son los de la página; lo demás (notas, costes, calles situadas aquí) se guardó en el navegador. */
 function completarIncluidos({ zonas, eventos, calles }, guardados) {
   const clave = (c) => `${c.zona}|${c.municipio}|${c.clave}`;
@@ -5069,15 +5094,15 @@ const anfitrionLocal = {
       return { datos: completarIncluidos(incluidos, await leerGuardados()), ejemplo: false, hoy: hoyReal };
     }
     const guardados = await leerGuardados();
-    if (guardados.eventos.length) return { datos: guardados, ejemplo: false, hoy: hoyReal };
-    const { hoy, ...demo } = incrustados('datos-demo') || {};
-    return { datos: { ...datosVacios(), ...demo }, ejemplo: true, hoy: hoy || hoyReal };
+    return guardados.eventos.length ? { datos: guardados, ejemplo: false, hoy: hoyReal } : datosDeEjemplo();
   },
 
   async guardar(parte, valor) {
     if (estado.ejemplo) throw new Error('la demostración no se guarda');
     await conAlmacen('readwrite', (a) => a.put(JSON.parse(JSON.stringify(valor)), parte));
   },
+
+  vaciar: () => conAlmacen('readwrite', (a) => a.clear()),
 
   async descargar(nombre, contenido, tipo) {
     const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
@@ -5096,38 +5121,50 @@ const anfitrionLocal = {
   },
 
   iniciarConexion(contenedor) {
-    const creadaPorOrden = !anfitrionLocal.zonasEditables;
-    contenedor.innerHTML = `<h3>Añadir correos</h3>
-      ${creadaPorOrden ? DESDE_LA_ORDEN : ZONA_DE_CARGA}
+    const conCarga = anfitrionLocal.zonasEditables;
+    pintarConexion(contenedor, { titulo: 'Añadir correos', carga: conCarga ? ZONA_DE_CARGA : DESDE_LA_ORDEN, conCarga, fuentes: 'Solo cuando pulsas, y solo se envía esto', sitio: 'de este navegador' });
+  },
+};
+
+/**
+ * Lo que es igual en el navegador y en el programa: añadir archivos, completar la zona con
+ * fuentes oficiales y borrarlo todo.
+ *
+ * @param {HTMLElement} contenedor
+ * @param {{titulo: string, carga: string, conCarga: boolean, fuentes: string, sitio: string}} textos
+ */
+function pintarConexion(contenedor, { titulo, carga, conCarga, fuentes, sitio }) {
+  contenedor.innerHTML = `<h3>${titulo}</h3>
+      ${carga}
       <h3>Completar la zona con fuentes oficiales</h3>
-      <p>Solo cuando pulsas, y solo se envía esto: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
+      <p>${fuentes}: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
       <div class="acciones"><button id="situar">Situar las calles (IGN)</button><button id="traer-ine">Traer el índice de precios (INE)</button></div>
       <label class="casilla"><input type="checkbox" id="notariado-acepto">Acepto las condiciones del Notariado: uso personal, sin fines comerciales y sin difundir sus datos. Se consulta la capa de su mapa, que no es un servicio pensado para programas y puede cerrarse</label>
       <div class="acciones"><button id="traer-notariado" disabled>Traer los precios escriturados</button></div>
       <p class="mensaje" id="fuentes-mensaje" aria-live="polite"></p>
       <details><summary>Más opciones</summary>
       <label>Contornos de barrio para el mapa (GeoJSON)<input type="file" id="poligonos" accept=".geojson,.json"></label>
-      <div class="acciones"><button id="vaciar">Borrar mis datos de este navegador</button><button id="vaciar-confirmar" class="peligro" hidden>Sí, borrarlos</button></div>
+      <div class="acciones"><button id="vaciar">Borrar mis datos ${sitio}</button><button id="vaciar-confirmar" class="peligro" hidden>Sí, borrarlos</button></div>
       <p class="mensaje" id="vaciar-mensaje" aria-live="polite"></p></details>`;
 
-    if (!creadaPorOrden) prepararCarga();
-    $('situar').onclick = () => conMensaje('situar', situarCalles);
-    $('traer-ine').onclick = () => conMensaje('traer-ine', traerIndice);
-    $('notariado-acepto').onchange = (e) => ($('traer-notariado').disabled = !e.target.checked);
-    $('traer-notariado').onclick = () => conMensaje('traer-notariado', traerNotariado);
-    $('poligonos').onchange = cargarPoligonos;
-    $('vaciar').onclick = () => ($('vaciar-confirmar').hidden = false);
-    $('vaciar-confirmar').onclick = vaciar;
-  },
-};
+  if (conCarga) prepararCarga();
+  $('situar').onclick = () => conMensaje('situar', situarYPintar);
+  $('traer-ine').onclick = () => conMensaje('traer-ine', () => traerIndice(estado.zona));
+  $('notariado-acepto').onchange = (e) => ($('traer-notariado').disabled = !e.target.checked);
+  $('traer-notariado').onclick = () => conMensaje('traer-notariado', traerNotariado);
+  $('poligonos').onchange = cargarPoligonos;
+  $('vaciar').onclick = () => ($('vaciar-confirmar').hidden = false);
+  $('vaciar-confirmar').onclick = vaciar;
+}
 
+const RECUADRO_DE_CARGA = `<label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple></label>
+      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>`;
 const ZONA_DE_CARGA = `<p>Suelta aquí tus alertas: el <code>.zip</code> de Google Takeout, una copia del buzón (<code>.mbox</code>) o correos sueltos (<code>.eml</code>). También el histórico en <code>.csv</code> o una copia de seguridad. Se leen en tu navegador y no se envían a ningún sitio.</p>
-      <label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple></label>
-      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>
+      ${RECUADRO_DE_CARGA}
       <details id="como-sacarlos"><summary>Cómo sacar los correos de Gmail</summary>
       <p><strong>Para probar, uno solo.</strong> En un ordenador, abre una alerta de idealista o Fotocasa, pulsa los tres puntos de arriba a la derecha del mensaje y elige «Descargar mensaje». Sale un <code>.eml</code>.</p>
       <p><strong>Todas.</strong> Ponles una etiqueta. En <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer">Google Takeout</a> deja marcado solo Correo y, dentro, solo esa etiqueta. Google te manda un <code>.zip</code>: tráelo sin descomprimir.</p>
-      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está el <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md" target="_blank" rel="noopener noreferrer">recolector</a>.</p></details>`;
+      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#programa-para-windows-y-mac" target="_blank" rel="noopener noreferrer">el programa</a>.</p></details>`;
 const DESDE_LA_ORDEN = '<p>Esta página la ha creado la línea de comandos con tus correos dentro. Para añadir más, repite <code>importar</code> con la misma carpeta.</p>';
 
 function prepararCarga() {
@@ -5144,7 +5181,7 @@ function prepararCarga() {
     });
   }
   $('archivos').onchange = (e) => recibir([...e.target.files]).then(() => (e.target.value = ''));
-  $('como-sacarlos').open = estado.ejemplo;
+  if ($('como-sacarlos')) $('como-sacarlos').open = estado.ejemplo;
   $('aviso-ejemplo').querySelector('a[href="#datos"]').onclick = (e) => {
     e.preventDefault();
     irALaCarga();
@@ -5159,14 +5196,15 @@ function irALaCarga() {
   location.hash = 'datos';
 }
 
-const SIN_ARCHIVO = 'Eso no es un archivo. Un correo no se puede arrastrar desde Gmail: descárgalo antes, como se explica aquí debajo.';
+const SIN_ARCHIVO = 'Eso no es un archivo. Un correo no se puede arrastrar desde Gmail: descárgalo antes, en los tres puntos del mensaje, «Descargar mensaje».';
+const explicar = () => $('como-sacarlos') && ($('como-sacarlos').open = true);
 
 /** Pase lo que pase, la página dice qué ha ocurrido. */
 async function recibir(archivos) {
   const salida = $('archivos-mensaje');
   if (!archivos.length) {
     salida.textContent = SIN_ARCHIVO;
-    $('como-sacarlos').open = true;
+    explicar();
     return;
   }
   try {
@@ -5189,7 +5227,7 @@ async function sumar(archivos, salida) {
   for (const f of r.fallidos) partes.push(`No se ha leído ${f}.`);
   if (!r.nuevos && estado.ejemplo) {
     partes.push('Sigues viendo la ciudad inventada.');
-    $('como-sacarlos').open = true;
+    explicar();
   }
   if (r.nuevos) {
     const estrena = estado.ejemplo;
@@ -5219,31 +5257,46 @@ async function conMensaje(boton, tarea) {
   $(boton).disabled = false;
 }
 
-async function situarCalles(avisar) {
-  const { datos, zona } = estado;
+async function situarYPintar(avisar) {
+  const zona = estado.zona.id;
+  try {
+    const r = await situarCalles(estado.zona, avisar);
+    return r.total ? `${r.bien} de ${r.total} situadas.` : 'Todas las calles de la zona están ya consultadas.';
+  } finally {
+    elegirZona(zona);
+  }
+}
+
+/** Pregunta por las calles de una zona que aún no se han consultado. @returns {Promise<{bien: number, total: number}>} */
+async function situarCalles(zona, avisar) {
+  const { datos } = estado;
   const filas = datos.eventos.filter((f) => zonaDeFila(f, datos.zonas) === zona).map((f) => ({ ...f, zona: zona.nombre, municipio: f.municipio || zona.municipio }));
   const pendientes = callesPorSituar(filas, datos.calles);
-  if (!pendientes.length) return 'Todas las calles de la zona están ya consultadas.';
-  let bien = 0;
+  if (!pendientes.length) return { bien: 0, total: 0 };
+  let [bien, fallos] = [0, 0];
   try {
     for (const [i, calle] of pendientes.entries()) {
       avisar(`Situando ${i + 1} de ${pendientes.length}: ${calle.dir}…`);
-      const fila = await resolverAsincrono(situarCalle(calle), anfitrionLocal.pedirJson);
-      datos.calles.push(fila);
-      if (fila.lat) bien++;
+      try {
+        const fila = await resolverAsincrono(situarCalle(calle), estado.anfitrion.pedirJson);
+        datos.calles.push(fila);
+        if (fila.lat) bien++;
+        fallos = 0;
+      } catch (error) {
+        if (++fallos === FALLOS_SEGUIDOS) throw error;
+      }
     }
   } finally {
     // Lo conseguido se conserva aunque se corte a medias
     await guardar('calles');
-    elegirZona(zona.id);
   }
-  return `${bien} de ${pendientes.length} situadas.`;
+  return { bien, total: pendientes.length };
 }
 
-async function traerIndice() {
-  const { comunidad } = referenciasDe(estado.zona);
+async function traerIndice(zona) {
+  const { comunidad } = referenciasDe(zona);
   if (!comunidad) return 'Sitúa antes las calles: así se sabe en qué comunidad está la zona.';
-  const ipv = await resolverAsincrono(indiceDePrecios(comunidad.ine), anfitrionLocal.pedirJson);
+  const ipv = await resolverAsincrono(indiceDePrecios(comunidad.ine), estado.anfitrion.pedirJson);
   if (!ipv.length) return `El INE no publica este índice para ${comunidad.nombre}.`;
   estado.datos.indices[comunidad.codigo] = ipv;
   await guardar('indices');
@@ -5255,7 +5308,7 @@ async function traerNotariado() {
   const { datos, zona, hoy } = estado;
   const cps = codigosPostales(datos.calles.filter((c) => zonaDeFila(c, datos.zonas) === zona));
   if (!cps.length) return 'Sitúa antes las calles: hacen falta los códigos postales de la zona.';
-  const filas = await resolverAsincrono(preciosEscriturados({ zona: zona.nombre, cps, municipio: zona.municipio, hoy }), anfitrionLocal.pedirJson);
+  const filas = await resolverAsincrono(preciosEscriturados({ zona: zona.nombre, cps, municipio: zona.municipio, hoy }), estado.anfitrion.pedirJson);
   if (!filas.length) return `Sin datos para ${cps.join(', ')}: el Notariado no publica zonas con muy pocas ventas.`;
   datos.notariado = datos.notariado.filter((n) => n.zona !== zona.nombre).concat(filas);
   await guardar('notariado');
@@ -5278,13 +5331,18 @@ async function cargarPoligonos(e) {
 }
 
 async function vaciar() {
-  await conAlmacen('readwrite', (a) => a.clear());
+  try {
+    await estado.anfitrion.vaciar();
+  } catch (error) {
+    $('vaciar-mensaje').textContent = `No se han podido borrar (${error.message}).`;
+    return;
+  }
   emitir('vaciar');
   location.hash = '';
   location.reload();
 }
 
-return { anfitrionLocal };
+return { datosDeEjemplo, anfitrionLocal, pintarConexion, RECUADRO_DE_CARGA, situarCalles, traerIndice };
 })();
 
 /* ========== src/web/anfitriones/google.js ========== */
@@ -5379,6 +5437,926 @@ async function actualizar(texto, accion) {
 }
 
 return { anfitrionGoogle };
+})();
+
+/* ========== src/correo/proveedores.js ========== */
+const correo_proveedores = (() => {
+
+/**
+ * Dónde está el buzón según la dirección de correo, y qué contraseña hace falta. Casi
+ * ningún proveedor deja entrar a un programa con la de siempre: dan una aparte, que se
+ * puede retirar cuando se quiera.
+ */
+
+/**
+ * @typedef {object} Proveedor
+ * @property {string} nombre
+ * @property {string} [servidor]
+ * @property {{texto: string, enlace?: string}[]} [pasos] cómo se consigue la contraseña
+ * @property {string} [imposible] por qué no se puede entrar
+ */
+
+/** @type {(Proveedor & {dominios: RegExp})[]} */
+const PROVEEDORES = [
+  {
+    nombre: 'Gmail',
+    dominios: /^(gmail|googlemail)\.com$/,
+    servidor: 'imap.gmail.com',
+    pasos: [
+      { texto: 'Activa la verificación en dos pasos, si no la tienes', enlace: 'https://myaccount.google.com/security' },
+      { texto: 'Crea una contraseña de aplicación y ponle «Radar» de nombre', enlace: 'https://myaccount.google.com/apppasswords' },
+      { texto: 'Pega aquí las 16 letras que te enseña' },
+    ],
+  },
+  {
+    nombre: 'iCloud',
+    dominios: /^(icloud|me|mac)\.com$/,
+    servidor: 'imap.mail.me.com',
+    pasos: [
+      { texto: 'En tu cuenta de Apple, entra en «Inicio de sesión y seguridad» y crea una contraseña para apps', enlace: 'https://account.apple.com' },
+      { texto: 'Pégala aquí' },
+    ],
+  },
+  {
+    nombre: 'Yahoo',
+    dominios: /^(yahoo|ymail|rocketmail)\.[a-z.]+$/,
+    servidor: 'imap.mail.yahoo.com',
+    pasos: [
+      { texto: 'En la seguridad de tu cuenta de Yahoo, genera una contraseña de aplicación', enlace: 'https://login.yahoo.com/account/security' },
+      { texto: 'Pégala aquí' },
+    ],
+  },
+  {
+    nombre: 'Outlook.com',
+    dominios: /^(outlook|hotmail|live|msn)\.[a-z.]+$/,
+    imposible: 'Outlook.com y Hotmail ya no dejan entrar a ningún programa con contraseña. Recibe las alertas en otro correo, o guarda los mensajes como .eml y arrástralos más abajo.',
+  },
+];
+
+/** @param {string} correo @returns {Proveedor|null} null si aún no hay una dirección escrita */
+function proveedorDe(correo) {
+  const dominio = (String(correo).trim().toLowerCase().match(/^[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/) || [])[1];
+  if (!dominio) return null;
+  return PROVEEDORES.find((p) => p.dominios.test(dominio)) || {
+    nombre: dominio,
+    servidor: `imap.${dominio}`,
+    pasos: [
+      { texto: 'Si tu proveedor lo pide, crea una contraseña de aplicación en los ajustes de la cuenta' },
+      { texto: 'Comprueba el servidor. Si el correo de tu dominio lo lleva Google, es imap.gmail.com' },
+    ],
+  };
+}
+
+return { proveedorDe };
+})();
+
+/* ========== src/nucleo/novedades.js ========== */
+const nucleo_novedades = (() => {
+
+/** Qué ha cambiado entre dos lecturas del correo, y qué merece un aviso. */
+
+/** Lo que tiene que estar por debajo de su valor para no dejarlo pasar. */
+const BUEN_PRECIO = -0.1;
+
+/** ¿Piden por ella bastante menos de lo que vale, con datos fiables? @param {import('./tipos.js').Vivienda} v */
+const esBuenPrecio = (v) => Boolean(v.valor) && !v.exclusion && !v.retirada && !v.sospechosa && ['alta', 'media'].includes(v.valor.nivel) && v.diferencia <= BUEN_PRECIO;
+
+/** Cómo está cada anuncio ahora, para comparar después. @param {import('./tipos.js').Vivienda[]} viviendas */
+const retrato = (viviendas) => new Map(viviendas.flatMap((v) => v.ids.map((id) => /** @type {const} */ ([id, { precio: v.precio, retirada: v.retirada }]))));
+
+/**
+ * @typedef {object} Cambio
+ * @property {import('./tipos.js').Vivienda} v
+ * @property {'sale'|'aparece'|'vuelve'|'baja'|'retirada'} que `aparece` es la que ya estaba en venta y no se había visto
+ * @property {number} [antes] lo que pedían, si ha bajado
+ */
+
+/**
+ * Compara por anuncio y no por vivienda: el mismo piso publicado otra vez, más barato, es
+ * una rebaja, no un piso nuevo.
+ *
+ * @param {Map<string, {precio: number, retirada: boolean}>} antes el retrato de entonces
+ * @param {import('./tipos.js').Vivienda[]} viviendas
+ * @returns {Cambio[]}
+ */
+function cambiosDesde(antes, viviendas) {
+  /** @type {Cambio[]} */
+  const cambios = [];
+  for (const v of viviendas) {
+    const previo = v.ids.map((id) => antes.get(id)).filter(Boolean).pop();
+    if (!previo) {
+      if (!v.retirada) cambios.push({ v, que: v.eventos[0].t === 'n' ? 'sale' : 'aparece' });
+    } else if (v.retirada) {
+      if (!previo.retirada) cambios.push({ v, que: 'retirada' });
+    } else if (previo.retirada) cambios.push({ v, que: 'vuelve' });
+    else if (v.precio < previo.precio) cambios.push({ v, que: 'baja', antes: previo.precio });
+  }
+  return cambios;
+}
+
+return { BUEN_PRECIO, esBuenPrecio, retrato, cambiosDesde };
+})();
+
+/* ========== src/web/graficos.js ========== */
+const web_graficos = (() => {
+const { num } = web_formato;
+
+/** Gráficos SVG sin librerías. Cada función escribe dentro de un <svg> ya colocado. */
+
+/** Ancho de una letra de los ejes, en píxeles, con algo de aire. */
+const LETRA = 7;
+
+/**
+ * Dibuja los ejes y deja que `dibujar(X, Y)` pinte los datos con las escalas. Sin
+ * `marcasX`, el eje horizontal lleva tres: principio, mitad y final.
+ *
+ * @param {SVGElement} svg
+ * @param {{x: number[], y: number[], textoX: Function, textoY: Function, marcasX?: number[]}} opciones
+ */
+function graficoConEjes(svg, { x, y, textoX, textoY, marcasX }, dibujar) {
+  const ancho = svg.clientWidth || 420;
+  const alto = svg.clientHeight || 260;
+  const margen = { izquierda: 68, derecha: 12, arriba: 14, abajo: 26 };
+  const X = (v) => redondo(margen.izquierda + ((v - x[0]) / (x[1] - x[0])) * (ancho - margen.izquierda - margen.derecha));
+  const Y = (v) => redondo(alto - margen.abajo - ((v - y[0]) / (y[1] - y[0])) * (alto - margen.arriba - margen.abajo));
+
+  const paso = pasoLegible((y[1] - y[0]) / 4);
+  let fondo = '';
+  for (let v = Math.ceil(y[0] / paso) * paso; v <= y[1] + 1e-9; v += paso) {
+    fondo += `<line x1="${margen.izquierda}" x2="${ancho - margen.derecha}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`;
+    fondo += `<text x="${margen.izquierda - 8}" y="${Y(v) + 4}" text-anchor="end">${textoY(v)}</text>`;
+  }
+  const marcas = marcasX || [x[0], (x[0] + x[1]) / 2, x[1]];
+  let ocupado = -Infinity;
+  marcas.forEach((v, i) => {
+    const ancla = marcasX ? 'middle' : i === 0 ? 'start' : i === marcas.length - 1 ? 'end' : 'middle';
+    const texto = textoX(v);
+    // Si la anterior no deja sitio, esta se queda sin nombre
+    const mitad = (texto.length * LETRA) / 2;
+    if (marcasX && X(v) - mitad < ocupado) return;
+    ocupado = X(v) + mitad;
+    fondo += `<text x="${X(v)}" y="${alto - 6}" text-anchor="${ancla}">${texto}</text>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${ancho} ${alto}`);
+  svg.innerHTML = fondo + dibujar(X, Y);
+}
+
+const redondo = (v) => Math.round(v * 10) / 10;
+
+/** 1, 2, 2,5, 5 o 10 por una potencia de diez. */
+function pasoLegible(minimo) {
+  const magnitud = 10 ** Math.floor(Math.log10(minimo));
+  return [1, 2, 2.5, 5, 10].map((m) => m * magnitud).find((p) => p >= minimo) || minimo;
+}
+
+/** Límites del eje con algo de aire arriba y abajo. */
+function limites(valores) {
+  const [min, max] = [Math.min(...valores), Math.max(...valores)];
+  const aire = Math.max((max - min) * 0.18, max * 0.03);
+  return [min - aire, max + aire];
+}
+
+const linea = (puntos, color, extra = '') =>
+  `<path d="M${puntos.map((p) => p.join(' ')).join('L')}" fill="none" stroke="${color}" stroke-width="2" ${extra}/>`;
+
+const punto = (x, y, color, ayuda, r = 5) =>
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="var(--bg)" stroke-width="2" data-ayuda="${ayuda}"/>`;
+
+/**
+ * Barras horizontales con su valor al final.
+ *
+ * @param {{nombre: string, valor: number, texto?: string, color?: string}[]} filas `nombre` y `texto` son HTML
+ */
+function barras(filas) {
+  const maximo = Math.max(...filas.map((f) => f.valor));
+  return `<div class="barras">${filas
+    .map(
+      (f) =>
+        `<div><span>${f.nombre}</span><span class="pista"><i style="width:${(f.valor / maximo) * 100}%;background:${f.color || 'var(--s1)'}"></i></span><b>${f.texto || num(f.valor)}</b></div>`,
+    )
+    .join('')}</div>`;
+}
+
+/** Franja con el rango de un valor, el valor central y, si se da, el precio que se pide. */
+function franja({ minimo, valor, maximo, precio, texto }) {
+  const desde = Math.min(minimo, precio || minimo) * 0.96;
+  const hasta = Math.max(maximo, precio || maximo) * 1.04;
+  const x = (v) => `${((v - desde) / (hasta - desde)) * 100}%`;
+  return `<div class="franja" role="img" aria-label="Rango de ${texto(minimo)} a ${texto(maximo)}, valor ${texto(valor)}${precio ? `, piden ${texto(precio)}` : ''}">
+    <i class="rango" style="left:${x(minimo)};right:calc(100% - ${x(maximo)})"></i>
+    <i class="centro" style="left:${x(valor)}"></i>${precio ? `<i class="pedido" style="left:${x(precio)}"></i><small class="piden" style="left:${x(precio)}">piden</small>` : ''}
+    <small style="left:${x(minimo)}">${texto(minimo)}</small><small class="fin" style="right:calc(100% - ${x(maximo)})">${texto(maximo)}</small></div>`;
+}
+
+return { graficoConEjes, limites, linea, punto, barras, franja };
+})();
+
+/* ========== src/web/vistas/anticipar.js ========== */
+const web_vistas_anticipar = (() => {
+const { HORIZONTE, PREVIAS, TRAMOS, calendarioDeRebajas, comprobarPrevision, enVenta, pronosticar, rebajasEsperadas, ritmoDeAltas, tendenciaDeSalida } = nucleo_prevision;
+const { sumarDias } = nucleo_fechas;
+const { BUEN_PRECIO, esBuenPrecio } = nucleo_novedades;
+const { numeroEscrito } = nucleo_texto;
+const { $, esc, tabla, valorDe } = web_dom;
+const { emitir, estado } = web_estado;
+const { cuantos, eur, fecha, miles, nombreDeVivienda, num, pct, pctConSigno, rasgosDeVivienda, textoDiferencia } = web_formato;
+const { barras } = web_graficos;
+
+/**
+ * Vista «Anticipar»: lo que el histórico dice de los próximos 30 días. Qué pisos pueden
+ * bajar y cuándo, cuáles no esperan, cada cuánto sale uno como el que se busca y hacia
+ * dónde va el precio. Y cuánto se ha acertado hasta ahora.
+ */
+
+const CAMPOS_ANTICIPAR = ['a-precio', 'a-m2', 'a-hab', 'a-ascensor'];
+
+const TANDA = 8;
+const DIAS_FRESCOS = 30;
+/** Con menos rebajas propias pesa más lo que se publica del mercado. */
+const POCAS_REBAJAS = 10;
+
+let todas = false;
+
+function iniciarAnticipar() {
+  for (const id of CAMPOS_ANTICIPAR) {
+    $(id).addEventListener('input', () => {
+      todas = false;
+      pintarAnticipar();
+    });
+  }
+  $('vista-anticipar').addEventListener('click', (e) => {
+    const boton = e.target.closest('button');
+    if (!boton) return;
+    if (boton.id === 'anticipar-mas') {
+      todas = true;
+      pintarAnticipar();
+    } else if (boton.dataset.abrir) emitir('abrir', boton.dataset.abrir);
+  });
+}
+
+/** ¿Es como la que se busca? Lo dicen los campos de esta vista. */
+function busqueda() {
+  const [precio, m2] = ['a-precio', 'a-m2'].map((id) => numeroEscrito(valorDe(id)));
+  const hab = Number(valorDe('a-hab'));
+  const ascensor = valorDe('a-ascensor');
+  const pedido = Boolean(precio || m2 || hab || ascensor);
+  const cumple = (v, importe) => (!precio || importe <= precio) && (!m2 || v.m2 >= m2) && (v.hab || 0) >= hab && (!ascensor || v.asc === 1);
+  return { pedido, ahora: (v) => cumple(v, v.precio), alSalir: (v) => cumple(v, v.precioInicial) };
+}
+
+function pintarAnticipar() {
+  const { comparables, prevision } = estado.analisis;
+  const busca = busqueda();
+  const vivas = enVenta(comparables);
+  $('anticipar-titulo').textContent = titular(vivas, prevision);
+  $('anticipar-origen').textContent = origen(prevision);
+  const suyas = vivas.filter(busca.ahora).map((v) => ({ v, p: pronosticar(v, prevision) })).filter((x) => x.p);
+  $('anticipar-rebajas').innerHTML = calendario(suyas, prevision);
+  $('anticipar-urgentes').innerHTML = urgentes();
+  $('anticipar-altas').innerHTML = altas(busca);
+  $('anticipar-cuando').innerHTML = cuandoBajan(prevision);
+  $('anticipar-tendencia').innerHTML = tendencia();
+  $('anticipar-prueba').innerHTML = prueba();
+}
+
+function titular(vivas, prevision) {
+  if (!vivas.length) return 'Todavía no hay pisos en venta que seguir';
+  const { esperadas } = rebajasEsperadas(vivas, prevision);
+  const n = Math.round(esperadas);
+  if (!n) return `En los próximos ${HORIZONTE} días no se espera ninguna rebaja entre ${cuantos(vivas.length, 'piso')} en venta`;
+  return `En los próximos ${HORIZONTE} días ${n === 1 ? 'bajará de precio uno' : `bajarán de precio unos ${num(n)}`} de los ${num(vivas.length)} pisos en venta`;
+}
+
+function origen(prevision) {
+  const vivas = enVenta(estado.analisis.comparables);
+  const { minimo, maximo } = rebajasEsperadas(vivas, prevision);
+  const margen = vivas.length ? `Entre ${num(Math.floor(minimo))} y ${num(Math.ceil(maximo))}. ` : '';
+  if (prevision.rebajas < POCAS_REBAJAS) {
+    return `${margen}${prevision.rebajas ? `Tu histórico solo ha visto ${cuantos(prevision.rebajas, 'rebaja')}` : 'Tu histórico no ha visto ninguna rebaja'}: de momento pesa más lo que se publica del mercado. Cada correo lo afina.`;
+  }
+  return `${margen}Es lo que enseñan las ${num(prevision.rebajas)} rebajas que ha visto el histórico.`;
+}
+
+/* ---------- Cuándo puede bajar cada uno ---------- */
+
+function calendario(suyas, prevision) {
+  if (!suyas.length) return '<p class="vacio">Ninguno de los que siguen en venta es como el que buscas.</p>';
+  const orden = suyas.slice().sort((a, b) => b.p.probabilidad - a.p.probabilidad);
+  const visibles = todas ? orden : orden.slice(0, TANDA);
+  const { hoy } = estado;
+  const marcas = [0, 10, 20, 30].map((d) => `<span style="left:${(d / HORIZONTE) * 100}%">${d ? fecha(sumarDias(hoy, d)) : 'hoy'}</span>`).join('');
+  return `<div class="parte"><div class="parte-cabeza"><span></span><span class="fechas">${marcas}</span><span class="der">Baja en ${HORIZONTE} días</span></div>
+    ${visibles.map((x) => fila(x, prevision)).join('')}
+    ${visibles.length < orden.length ? `<button class="mas" id="anticipar-mas">Ver los ${num(orden.length)}</button>` : ''}</div>`;
+}
+
+function fila({ v, p }, prevision) {
+  const tramos = calendarioDeRebajas(v, prevision)
+    .map((t) => `<i style="left:${(t.desde / HORIZONTE) * 100}%;width:${((t.hasta - t.desde) / HORIZONTE) * 100}%;background:color-mix(in oklab, var(--s1) ${Math.round(8 + 92 * t.peso)}%, var(--soft))"></i>`)
+    .join('');
+  return `<button class="parte-fila" data-abrir="${esc(v.clave)}">
+    <span class="quien"><b>${esc(nombreDeVivienda(v))}</b> <span class="cuanto">${eur(v.precio)}</span><small>${esc(rasgosDeVivienda(v))}. ${esc(historia(p))}</small></span>
+    <span class="franja-dias" title="${esc(textoDeVentana(p) || 'Sin una fecha más probable que otra')}">${tramos}</span>
+    <span class="der"><b>${pct(p.probabilidad)}</b><small>se quedaría en ${miles(p.precio)}</small></span></button>`;
+}
+
+/** «Ha bajado dos veces; lleva 9 días con este precio» */
+function historia(p) {
+  const veces = p.previas === 1 ? 'Ha bajado una vez' : p.previas ? `Ha bajado ${p.previas} veces` : 'No ha bajado nunca';
+  return `${veces}; ${p.quieto ? `lleva ${cuantos(p.quieto, 'día')} con este precio` : 'el precio es de hoy'}`;
+}
+
+function textoDeVentana(p) {
+  if (!p.ventana) return '';
+  const [desde, hasta] = [p.ventana.desde, p.ventana.hasta].map((f) => fecha(f));
+  return p.ventana.desde === estado.hoy ? `hasta el ${hasta}` : `del ${desde} al ${hasta}`;
+}
+
+/* ---------- Los que conviene mirar ya ---------- */
+
+/** Los que están a buen precio y son como el que se busca, cada uno con su pronóstico. */
+function convieneMirar() {
+  const { comparables, prevision } = estado.analisis;
+  const busca = busqueda();
+  return enVenta(comparables)
+    .filter((v) => esBuenPrecio(v) && v.silencio <= DIAS_FRESCOS && busca.ahora(v))
+    .map((v) => ({ v, p: pronosticar(v, prevision) }))
+    .filter((x) => x.p)
+    .sort((a, b) => a.p.quieto - b.p.quieto) // en los que acaban de salir o de bajar es donde cuentan los días
+    .slice(0, 6);
+}
+
+function urgentes() {
+  const buenas = convieneMirar();
+  if (!buenas.length) return `<p>Ahora mismo no hay ninguno un ${pct(-BUEN_PRECIO)} por debajo de su valor con datos fiables.</p>`;
+  return `<div class="lista-corta">${buenas
+    .map(({ v, p }) => `<button class="vivienda-corta" data-abrir="${esc(v.clave)}">
+      <span><b>${esc(nombreDeVivienda(v))}</b><small>${esc(rasgosDeVivienda(v))}</small></span>
+      <span class="der"><b>${eur(v.precio)}</b><small>${esc(textoDiferencia(v))}</small></span>
+      <small class="entera">${esc(historia(p))}. Esperar ${HORIZONTE} días ahorra de media ${eur(Math.round(p.ahorro / 100) * 100)}. Que para entonces ya no esté: ${pct(1 - p.sigue * (1 - p.seVa))}.</small></button>`)
+    .join('')}</div>`;
+}
+
+/* ---------- Los que van a salir ---------- */
+
+function altas(busca) {
+  const { comparables, hoy } = estado.analisis;
+  const como = ritmoDeAltas(comparables, hoy, busca.alSalir);
+  if (!como || !como.n) return '<p>Todavía no ha salido ninguno así desde que empezó el histórico.</p>';
+  const baratas = ritmoDeAltas(comparables, hoy, (v) => busca.alSalir(v) && Boolean(v.valor) && !v.sospechosa && v.precioInicial / (v.valor.em2 * v.m2) - 1 <= BUEN_PRECIO);
+  const hace = (v) => (v.inicio === hoy ? 'hoy' : `hace ${cuantos(Math.round((Date.parse(hoy) - Date.parse(v.inicio)) / 864e5), 'día')}`);
+  const cada = (r) => (r.cadaCuanto < 1.5 ? 'cada día' : `cada ${cuantos(Math.round(r.cadaCuanto), 'día')}`);
+  const nombre = busca.pedido ? 'Uno como el que buscas' : 'Un piso nuevo';
+  return `<p><b class="grande">${como.cadaCuanto < 1.5 ? 'A diario' : `Cada ${num(Math.round(como.cadaCuanto))} días`}</b></p>
+    <p>${nombre} sale ${cada(como)}: ${num(como.n)} en ${num(como.observado)} días. ${
+      baratas.n
+        ? `Y al menos un ${pct(-BUEN_PRECIO)} por debajo de su valor, <b>${cada(baratas)}</b>; el último, ${hace(baratas.ultima)}. Que salga otro así antes de un mes: ${pct(Math.min(0.99, baratas.otraEnElPlazo))}.`
+        : `Ninguno salió un ${pct(-BUEN_PRECIO)} por debajo de su valor.`
+    }</p>
+    <p class="nota">Cuenta los vistos desde su alta. Lo que tu alerta no deja pasar no está aquí.</p>`;
+}
+
+/* ---------- Cómo se baja en la zona ---------- */
+
+function cuandoBajan(prevision) {
+  const alMes = (quieto, previas) => 1 - Math.exp(-HORIZONTE * prevision.tasa(quieto, previas));
+  const filas = TRAMOS.map((t) => ({ nombre: t.nombre, valor: alMes(t.desde, 0), texto: pct(alMes(t.desde, 0)) }));
+  const { una, varias } = prevision.efectos;
+  const { media, bajo, alto } = prevision.tamano;
+  const veces = (e) => num(e.factor, 1);
+  return `<p>Probabilidad de bajar en un mes de un piso que aún no lo ha hecho, según lo que lleva quieto su precio.</p>${barras(filas)}
+    <p>${PREVIAS[1].nombre.replace('Ha', 'Si ya ha')}, se multiplica por ${veces(una)}; si dos o más, por ${veces(varias)}. Cada rebaja es de un ${pct(media, 1)} de media${bajo ? `, y la mitad están entre el ${pct(bajo, 1)} y el ${pct(alto, 1)}` : ''}.</p>`;
+}
+
+function tendencia() {
+  const { comparables, modelo } = estado.analisis;
+  const t = tendenciaDeSalida(comparables, modelo);
+  if (!t) return '<p>Hacen falta tres meses de correos y 40 pisos vistos desde su alta.</p>';
+  const claro = Math.abs(t.alMes) > t.margen;
+  const desde = fecha(t.desde, estado.hoy);
+  const frase = !claro ? 'Plano' : t.alMes > 0 ? 'Subiendo' : 'Bajando';
+  return `<p><b class="grande">${frase}</b></p>
+    <p>A igualdad de piso, el precio con el que salen se mueve un ${pctConSigno(t.alMes, 1)} al mes desde el ${desde}, con un margen de ${num(t.margen * 100, 1)} puntos.${claro ? '' : ' No se distingue de cero.'}</p>
+    <p class="nota">Lo ves según sale cada anuncio. El índice oficial del INE se conoce más de dos meses después de cerrar el trimestre.</p>`;
+}
+
+/* ---------- ¿Acierta? ---------- */
+
+const pruebas = new WeakMap();
+/** Es lo único que tarda: se hace una vez por histórico. */
+function hacerPrueba() {
+  const { historico, comparables, hoy, zona } = estado.analisis;
+  if (!pruebas.has(historico)) pruebas.set(historico, comprobarPrevision(comparables, hoy, zona.municipio));
+  return pruebas.get(historico);
+}
+
+function prueba() {
+  const q = hacerPrueba();
+  if (!q) return '<p>Se podrá comprobar cuando el histórico tenga cuatro meses: se vuelve atrás, se pronostica con lo que se sabía ese día y se mira qué pasó.</p>';
+  const filas = q.grupos.map((g) => [g.nombre, pct(g.previsto), `<b>${pct(g.real)}</b>`]);
+  filas.push(['Todos', pct(q.previsto), `<b>${pct(q.real)}</b>`]);
+  return `<p>Se vuelve a ${q.fechas} fechas pasadas, se pronostica con lo que se sabía ese día y se mira cuántos bajaron en los ${HORIZONTE} siguientes.</p>
+    ${tabla(['Pisos, por pronóstico', 'Pronosticado', 'Bajaron'], filas, '-nn')}
+    <p class="nota">Dice quién tiene más papeletas, no quién va a bajar: la mayoría no baja. El que se vende sin avisar cuenta como que no bajó.</p>`;
+}
+
+return { CAMPOS_ANTICIPAR, iniciarAnticipar, busqueda, pintarAnticipar, historia, textoDeVentana, convieneMirar };
+})();
+
+/* ========== src/web/anfitriones/programa.js ========== */
+const web_anfitriones_programa = (() => {
+const { filasDeMensajes, unirFilas } = correo_importar;
+const { proveedorDe } = correo_proveedores;
+const { tablaAObjetos } = nucleo_eventos;
+const { fechaLocal, momentoLocal } = nucleo_fechas;
+const { cambiosDesde, esBuenPrecio, retrato } = nucleo_novedades;
+const { enVenta, rebajasEsperadas } = nucleo_prevision;
+const { completarZonas, zonaDeFila } = nucleo_zonas;
+const { escribirCsv, leerCsv } = salidas_csv;
+const { $, esc } = web_dom;
+const { analisisDe, datosVacios, elegirZona, emitir, escuchar, estado, recalcular, referenciasDe } = web_estado;
+const { cuantos, eur, fecha, nombreDeVivienda, num, textoDeCambio, textoDiferencia } = web_formato;
+const { busqueda, convieneMirar } = web_vistas_anticipar;
+const { RECUADRO_DE_CARGA, anfitrionLocal, datosDeEjemplo, pintarConexion, situarCalles, traerIndice } = web_anfitriones_local;
+
+/**
+ * Anfitrión «programa»: la página dentro del programa de escritorio. Al otro lado,
+ * `src/programa` entra en el correo y guarda en el disco; aquí se entienden los mensajes, se
+ * calcula y se decide de qué avisar.
+ */
+
+const AVISOS_A_LA_VEZ = 3;
+/** En la primera lectura, cuántas tandas se juntan para guardar y repintar: hacerlo lleva su tiempo. */
+const TANDAS_JUNTAS = 5;
+/** Si se corta la primera lectura, que es larga, se vuelve a intentar sin esperar a la siguiente. */
+const REINTENTOS = [30, 60, 180];
+/** Una lectura suelta que falla no es noticia: el portátil puede haber despertado sin red. */
+const FALLOS_SEGUIDOS = 6;
+/** El INE lo publica cada trimestre. */
+const DIAS_DEL_INDICE = 30;
+
+const suyo = { cuenta: null, completo: false, ajustes: {}, version: '' };
+const ultima = { cuando: null, fallos: 0, intentos: 0 };
+let leyendo = false;
+let conectando = false;
+let completando = false;
+
+/** Pide algo al otro lado. Si falla, el error trae un `codigo`. */
+async function llamar(orden, ...datos) {
+  const { valor, error } = await window.programa.pedir(orden, ...datos);
+  if (error) throw Object.assign(new Error(error.texto), { codigo: error.codigo });
+  return valor;
+}
+
+const esperar = (segundos) => new Promise((r) => setTimeout(r, segundos * 1000));
+
+const anfitrionPrograma = {
+  id: 'programa',
+  red: true,
+  zonasEditables: true,
+  descargar: anfitrionLocal.descargar,
+
+  async cargar() {
+    const { partes, historico, cuenta, completo, ajustes, version } = await llamar('cargar');
+    Object.assign(suyo, { cuenta, completo, ajustes, version });
+    $('aviso-ejemplo').innerHTML = 'Estás viendo una ciudad inventada. <a href="#datos">Conecta tu correo</a> para ver la tuya, o mira <a href="#barrios">los barrios de Madrid</a>.';
+    window.programa.alMandar(obedecer);
+    setTimeout(alAbrir);
+    const eventos = historico ? tablaAObjetos(leerCsv(historico)) : [];
+    if (!eventos.length) return datosDeEjemplo();
+    const datos = { ...datosVacios(), eventos };
+    for (const [parte, valor] of Object.entries(partes)) if (valor) datos[parte] = valor;
+    return { datos, ejemplo: false, hoy: fechaLocal(new Date()) };
+  },
+
+  async guardar(parte, valor) {
+    if (estado.ejemplo) throw new Error('la demostración no se guarda');
+    await llamar('guardar', parte, parte === 'eventos' ? escribirCsv(valor) : JSON.parse(JSON.stringify(valor)), estado.hoy);
+  },
+
+  vaciar: () => llamar('vaciar'),
+
+  /** Sale del otro lado, que solo deja pasar a las fuentes oficiales. Se va despacio: son servicios públicos. */
+  async pedirJson(url) {
+    const r = await llamar('pedirJson', url);
+    await esperar(0.25);
+    return r;
+  },
+
+  iniciarConexion(contenedor) {
+    contenedor.innerHTML = '<div id="correo"></div><div id="correo-otros"></div>';
+    pintarCorreo();
+    pintarConexion($('correo-otros'), {
+      titulo: 'Añadir correos a mano',
+      carga: `<p>Una copia del buzón (<code>.mbox</code>), el <code>.zip</code> de Google Takeout, correos sueltos (<code>.eml</code>), un histórico en <code>.csv</code> o una copia de seguridad.</p>${RECUADRO_DE_CARGA}`,
+      conCarga: true,
+      fuentes: 'Con la casilla de arriba marcada, las calles y el índice llegan solos; aquí se piden a mano. Solo se envía esto',
+      sitio: 'de este ordenador',
+    });
+  },
+};
+
+async function alAbrir() {
+  escuchar('analisis', pintarBandeja);
+  escuchar('zona', pintarBandeja);
+  $('vista-anticipar').addEventListener('input', pintarBandeja);
+  buscarVersion();
+  setInterval(buscarVersion, 24 * 3600 * 1000);
+  pintarBandeja();
+  if (suyo.cuenta) await leer();
+}
+
+/** Lo que manda el otro lado: el reloj, el icono y los avisos. */
+function obedecer({ tipo, clave, zona, vista, aMano }) {
+  if (tipo === 'leer') {
+    if (suyo.cuenta) leer({ aMano, contestar: aMano });
+    else if (aMano) location.hash = 'datos';
+  } else if (tipo === 'ir') location.hash = vista;
+  else if (tipo === 'abrir') {
+    if (zona && estado.zona && zona !== estado.zona.id) elegirZona(zona);
+    emitir('abrir', clave);
+  }
+}
+
+/* ---------- Conectar la cuenta ---------- */
+
+function pintarCorreo() {
+  if (!$('correo')) return;
+  if (suyo.cuenta) pintarCuenta();
+  else pintarAlta();
+}
+
+function pintarAlta() {
+  $('correo').innerHTML = `<h3>Tu correo</h3>
+    <p>El Radar busca en él tus alertas de idealista y Fotocasa, las lee desde la primera y después mira cada media hora. Solo lee: no puede marcar, mover, borrar ni enviar nada.</p>
+    <form id="correo-alta" autocomplete="off">
+      <label>Dirección de correo<input id="correo-usuario" type="email" placeholder="La que recibe las alertas" required></label>
+      <div id="correo-pasos"></div>
+      <label>Contraseña de aplicación<input id="correo-clave" type="password" required></label>
+      <details id="correo-mas"><summary>Servidor</summary><div class="campos">
+        <label>Servidor IMAP<input id="correo-servidor" placeholder="imap.gmail.com" spellcheck="false"></label>
+        <label>Puerto<input id="correo-puerto" inputmode="numeric" value="993"></label></div></details>
+      <label class="casilla"><input id="correo-fuentes" type="checkbox"${suyo.ajustes.fuentes ? ' checked' : ''}>Situar las calles en el mapa y traer el índice de precios. Al IGN se le manda el nombre de cada calle y su municipio; al INE, nada</label>
+      <div class="acciones"><button class="principal" id="correo-conectar">Conectar</button></div>
+    </form>
+    <p class="mensaje" id="correo-mensaje" aria-live="polite"></p>
+    <p class="nota">La contraseña se queda en este ordenador, cifrada por el sistema, y solo se usa para entrar en tu correo.</p>`;
+  $('correo-usuario').oninput = explicarProveedor;
+  $('correo-alta').onsubmit = (e) => {
+    e.preventDefault();
+    conectar();
+  };
+  explicarProveedor();
+}
+
+/** Los pasos cambian con el proveedor: se ven en cuanto la dirección está escrita. */
+function explicarProveedor() {
+  const p = proveedorDe($('correo-usuario').value);
+  const { pasos = [], imposible, servidor = '', nombre = '' } = p || {};
+  $('correo-pasos').innerHTML = imposible
+    ? `<p class="recuadro">${esc(imposible)}</p>`
+    : pasos.length
+      ? `<p>Para entrar en ${esc(nombre)} hace falta una contraseña hecha para el programa, que puedes retirar cuando quieras:</p><ol>${pasos.map((x) => `<li>${x.enlace ? `<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(x.texto)}</a>` : esc(x.texto)}.</li>`).join('')}</ol>`
+      : '';
+  $('correo-conectar').disabled = Boolean(imposible);
+  $('correo-servidor').value = servidor;
+  $('correo-mas').open = Boolean(p) && !imposible && nombre.includes('.');
+}
+
+async function conectar() {
+  if (conectando) return;
+  conectando = true;
+  $('correo-conectar').disabled = true;
+  const datos = { usuario: $('correo-usuario').value, clave: $('correo-clave').value, servidor: $('correo-servidor').value, puerto: $('correo-puerto').value };
+  $('correo-mensaje').textContent = 'Entrando…';
+  try {
+    suyo.ajustes = await llamar('ajustar', { fuentes: $('correo-fuentes').checked });
+    Object.assign(suyo, await llamar('conectar', datos));
+    ultima.fallos = 0;
+    ultima.intentos = 0;
+    pintarCorreo();
+    leer();
+  } catch (error) {
+    $('correo-mensaje').textContent = motivoDe(error, datos);
+    $('correo-conectar').disabled = false;
+  }
+  conectando = false;
+}
+
+/** Qué ha pasado y qué hacer. */
+function motivoDe({ codigo, message }, { servidor } = suyo.cuenta || {}) {
+  if (codigo === 'clave') {
+    const porQue = servidor === 'imap.gmail.com'
+      ? 'Google no ha aceptado la contraseña. No vale la de siempre: tiene que ser una de aplicación, de 16 letras. Si has cambiado la de tu cuenta, Google retira las de aplicación y hay que crear otra.'
+      : 'El servidor no acepta esa dirección con esa contraseña. Muchos proveedores piden una contraseña de aplicación.';
+    return suyo.cuenta ? `${porQue} En Datos, desconecta el correo y vuelve a conectarlo.` : porQue;
+  }
+  if (codigo === 'cifrado') return `El sistema no ha dejado leer la contraseña guardada.${/Mac/.test(navigator.userAgent) ? ' Cierra el Radar del todo, ábrelo y, cuando pregunte por el Llavero, pulsa «Permitir siempre».' : ''} Si sigue igual, en Datos desconecta el correo y vuelve a conectarlo.`;
+  if (codigo === 'certificado') return `No se ha podido comprobar que ${servidor} sea quien dice, así que no se le ha mandado la contraseña. Suele ser un antivirus o una red de empresa que mira el correo.`;
+  if (codigo === 'conexion' || codigo === 'tardanza') return `No se ha podido llegar a ${servidor}. Mira si hay internet y si el servidor está bien escrito. Algunas redes de empresa no dejan pasar el correo.`;
+  if (codigo === 'servidor') return `${servidor} ha contestado: ${message}`;
+  return `No se ha podido: ${message}.`;
+}
+
+const AJUSTES = [
+  ['avisar', 'Avisarme cuando salga o baje un piso a buen precio como el que busco en Anticipar, o cambie uno que me interesa'],
+  ['arranque', 'Abrirse con el ordenador, sin ventana'],
+  ['fuentes', 'Situar las calles nuevas y traer el índice del INE sin preguntar'],
+  ['novedades', 'Decirme si hay una versión nueva'],
+];
+
+function pintarCuenta() {
+  const cuando = ultima.cuando && momentoLocal(ultima.cuando);
+  $('correo').innerHTML = `<h3>Tu correo</h3>
+    <p>Conectado a <b>${esc(suyo.cuenta.usuario)}</b>. ${cuando ? `Leído ${cuando.slice(0, 10) === estado.hoy ? 'hoy' : `el ${esc(fecha(cuando, estado.hoy))}`} a las ${cuando.slice(11)}.` : ''} Se mira cada media hora.</p>
+    <div class="acciones"><button class="principal" id="correo-leer">Leer ahora</button><button id="correo-carpeta">Abrir la carpeta de datos</button><button id="correo-desconectar">Desconectar</button></div>
+    <p class="mensaje" id="correo-mensaje" aria-live="polite"></p>
+    ${AJUSTES.map(([id, texto]) => `<label class="casilla"><input type="checkbox" data-ajuste="${id}"${suyo.ajustes[id] ? ' checked' : ''}>${texto}</label>`).join('')}
+    <p class="nota">Versión ${esc(suyo.version)}</p>`;
+  $('correo-leer').disabled = leyendo;
+  $('correo-leer').onclick = () => leer({ aMano: true });
+  $('correo-carpeta').onclick = () => llamar('abrirCarpeta');
+  $('correo-desconectar').onclick = async () => {
+    await llamar('desconectar');
+    suyo.cuenta = null;
+    pintarAviso('');
+    pintarCorreo();
+    pintarBandeja();
+  };
+  $('correo').onchange = async (e) => {
+    const { ajuste } = e.target.dataset;
+    if (!ajuste) return;
+    suyo.ajustes = await llamar('ajustar', { [ajuste]: e.target.checked });
+    e.target.checked = suyo.ajustes[ajuste];
+  };
+}
+
+/* ---------- Leer ---------- */
+
+/** Recuadro bajo la cabecera: se ve desde cualquier pestaña. */
+function pintarAviso(texto, boton) {
+  let aviso = $('aviso-programa');
+  if (!aviso) {
+    aviso = Object.assign(document.createElement('aside'), { id: 'aviso-programa', className: 'recuadro suelto' });
+    aviso.setAttribute('aria-live', 'polite');
+    document.querySelector('header').after(aviso);
+  }
+  aviso.hidden = !texto;
+  aviso.replaceChildren(Object.assign(document.createElement('span'), { textContent: texto }));
+  if (boton) aviso.append(Object.assign(document.createElement('button'), { textContent: boton.texto, onclick: boton.hacer }));
+}
+
+const enElMensaje = (texto) => $('correo-mensaje') && ($('correo-mensaje').textContent = texto);
+/** En los dos sitios: quien acaba de conectar está mirando el formulario, más abajo. */
+function contarProgreso(texto) {
+  pintarAviso(texto);
+  enElMensaje(texto);
+}
+
+/**
+ * Una lectura a la vez: el reloj, el icono y el botón pueden coincidir.
+ *
+ * @param {{aMano?: boolean, contestar?: boolean}} [como] `aMano`: la ha pedido alguien, así que
+ *   se le cuenta cualquier fallo. `contestar`: desde el icono, sin la ventana delante
+ */
+async function leer({ aMano = false, contestar = false } = {}) {
+  if (leyendo || !suyo.cuenta) return;
+  leyendo = true;
+  if ($('correo-leer')) $('correo-leer').disabled = true;
+  let siguiente = null;
+  try {
+    ponerAlDiaLaFecha();
+    const r = await leerTodo();
+    Object.assign(ultima, { cuando: new Date(), fallos: 0, intentos: 0 });
+    pintarAviso('');
+    pintarCorreo();
+    enElMensaje(r.nuevos ? `${cuantos(r.nuevos, 'aviso nuevo', 'avisos nuevos')}.` : estado.ejemplo ? SIN_ALERTAS : 'Al día. No hay avisos nuevos.');
+    if (r.nuevos && r.primera && estado.vista === 'datos') location.hash = 'anticipar';
+    await avisar(r.cambios, contestar && !r.primera).catch(() => {}); // el correo está leído igual
+  } catch (error) {
+    siguiente = await contarFallo(error, aMano);
+  }
+  leyendo = false;
+  if ($('correo-leer')) $('correo-leer').disabled = false;
+  pintarBandeja();
+  if (siguiente != null) setTimeout(() => leer(), siguiente * 1000);
+  else if (suyo.ajustes.fuentes && !ultima.fallos) await completarConFuentes();
+}
+
+const SIN_ALERTAS = 'En este correo no hay alertas de venta de idealista ni de Fotocasa. Si las recibes en otra dirección, desconecta esta y conecta la otra. Si aún no tienes, créalas en los portales: en cuanto llegue la primera, aparecerá aquí.';
+
+/** Un programa que vigila no puede quedarse callado si ya no lee. @returns {Promise<number|null>} segundos hasta el próximo intento */
+async function contarFallo(error, aMano) {
+  if (!suyo.cuenta) { // se ha desconectado a media lectura
+    pintarAviso('');
+    return null;
+  }
+  const motivo = motivoDe(error);
+  ultima.fallos++;
+  const deRed = error.codigo === 'conexion' || error.codigo === 'tardanza';
+  if (deRed && !suyo.completo && ultima.intentos < REINTENTOS.length) {
+    const espera = REINTENTOS[ultima.intentos++];
+    pintarAviso('Se ha cortado la conexión con tu correo. Lo leído está guardado: se sigue en un momento.');
+    return espera;
+  }
+  // Si es cosa de la red, ya volverá: no hace falta decirlo a la primera
+  if (!deRed || aMano || ultima.fallos >= FALLOS_SEGUIDOS) pintarAviso(motivo, { texto: 'Reintentar', hacer: () => leer({ aMano: true }) });
+  else pintarAviso('');
+  enElMensaje(motivo);
+  if (ultima.fallos === (deRed ? FALLOS_SEGUIDOS : 1)) await llamar('avisar', [{ texto: motivo, orden: { tipo: 'ir', vista: 'datos' } }]);
+  return null;
+}
+
+/** El programa puede llevar días abierto: los plazos se cuentan desde hoy. */
+function ponerAlDiaLaFecha() {
+  const hoy = fechaLocal(new Date());
+  if (estado.ejemplo || hoy === estado.hoy) return;
+  estado.hoy = hoy;
+  repintar();
+}
+
+/** Repintar borraría lo que se está escribiendo: se espera a que se salga del campo. */
+let repintadoPendiente = false;
+function repintar() {
+  const campo = document.activeElement;
+  if (campo && campo.matches('main :is(input:not([type=checkbox]), textarea, select)')) {
+    if (repintadoPendiente) return;
+    repintadoPendiente = true;
+    campo.addEventListener('blur', () => setTimeout(() => {
+      repintadoPendiente = false;
+      repintar();
+    }, 400), { once: true });
+  } else if (estado.zona) recalcular();
+}
+
+/**
+ * Lee lo que falte, por tandas. Se guarda antes de darlo por leído: si se corta, no se pierde
+ * nada y la próxima vez se sigue ahí.
+ */
+async function leerTodo() {
+  const primera = !suyo.completo;
+  if (primera) contarProgreso('Buscando tus alertas…');
+  const { total } = await llamar('empezarLectura');
+  /** Cómo estaba cada zona antes de que esta lectura la tocara. */
+  const antes = new Map();
+  /** Mientras no llegue nada propio, en pantalla sigue la ciudad inventada. */
+  const deEstreno = datosVacios();
+  const losDatos = () => (estado.ejemplo ? deEstreno : estado.datos);
+  let [nuevos, sinGuardar, sinZona] = [0, 0, []];
+  const guardarLeido = async () => {
+    if (sinGuardar) for (const parte of ['zonas', 'eventos']) await anfitrionPrograma.guardar(parte, estado.datos[parte]);
+    sinGuardar = 0;
+    await llamar('apuntarLeido');
+    ultima.intentos = 0; // mientras avance, se puede volver a intentar
+  };
+  try {
+    for (let n = 1; ; n++) {
+      const tanda = await llamar('siguienteTanda');
+      if (!tanda || !suyo.cuenta) break;
+      const datos = losDatos();
+      const r = filasDeMensajes(tanda.mensajes, datos.zonas, sinZona);
+      ({ sinZona } = r);
+      if (r.filas.length) {
+        // Los datos propios sustituyen a la ciudad inventada
+        if (estado.ejemplo) Object.assign(estado, { datos, ejemplo: false, hoy: fechaLocal(new Date()) });
+        if (!primera) for (const z of new Set(r.filas.map((f) => zonaDeFila(f, datos.zonas)))) if (z && !antes.has(z.id)) antes.set(z.id, retrato(analisisDe(z).viviendas));
+        const suyos = unirFilas(datos.eventos, r.filas);
+        nuevos += suyos;
+        sinGuardar += suyos;
+      }
+      if (primera) contarProgreso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
+      if (primera && n % TANDAS_JUNTAS !== 1) continue; // la primera se enseña enseguida
+      if (primera && sinGuardar) enseñar();
+      await guardarLeido();
+    }
+    await guardarLeido();
+  } finally {
+    // Se cierra la conexión también si algo ha fallado
+    ({ completo: suyo.completo } = await llamar('terminarLectura').catch(() => suyo));
+  }
+  if (nuevos) enseñar(primera);
+  const cambios = [];
+  for (const [id, r] of antes) {
+    const zona = estado.datos.zonas.find((z) => z.id === id);
+    if (zona) cambios.push(...cambiosDesde(r, analisisDe(zona).viviendas).map((c) => ({ ...c, zona: id })));
+  }
+  return { nuevos, total, primera, cambios };
+}
+
+function enseñar(elegir) {
+  const { datos } = estado;
+  completarZonas(datos);
+  if (elegir || !datos.zonas.includes(estado.zona)) elegirZona(laQueMasTiene(datos).id);
+  else repintar();
+  emitir('datos');
+}
+
+/** Con varias alertas se empieza por la que más anuncios trae. */
+function laQueMasTiene({ zonas, eventos }) {
+  const cuenta = new Map(zonas.map((z) => [z, 0]));
+  for (const f of eventos) {
+    const z = zonaDeFila(f, zonas);
+    if (z) cuenta.set(z, cuenta.get(z) + 1);
+  }
+  return [...cuenta].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/* ---------- Mapa e índice, sin preguntar cada vez ---------- */
+
+async function completarConFuentes() {
+  const { datos } = estado;
+  if (estado.ejemplo || completando) return;
+  completando = true;
+  const zonas = [estado.zona, ...datos.zonas.filter((z) => z !== estado.zona)];
+  let situadas = 0;
+  try {
+    for (const zona of zonas) {
+      const { bien } = await situarCalles(zona, (t) => pintarAviso(`${t.replace(/…$/, '')}. Solo se pregunta una vez por cada calle.`));
+      situadas += bien;
+      const { comunidad } = referenciasDe(zona);
+      if (comunidad && tocaPedirIndice(comunidad.codigo)) {
+        await traerIndice(zona);
+        apuntarIndice(comunidad.codigo);
+      }
+      if (bien && zona === estado.zona) repintar();
+    }
+    enElMensaje(situadas ? `${cuantos(situadas, 'calle situada', 'calles situadas')} en el mapa.` : $('correo-mensaje') ? $('correo-mensaje').textContent : '');
+  } catch (error) {
+    enElMensaje(`El servicio de mapas no ha respondido (${error.message}). Se volverá a probar en la próxima lectura.`);
+    if (situadas) repintar();
+  }
+  completando = false;
+  pintarAviso('');
+}
+
+/** Cuándo se pidió el índice de cada comunidad. Si se pierde, se vuelve a pedir y ya está. */
+const PEDIDOS = 'radar-vivienda:indices';
+function indicesPedidos() {
+  try {
+    return JSON.parse(localStorage.getItem(PEDIDOS)) || {};
+  } catch (error) {
+    return {};
+  }
+}
+const tocaPedirIndice = (codigo) => Date.now() - (indicesPedidos()[codigo] || 0) > DIAS_DEL_INDICE * 864e5;
+const apuntarIndice = (codigo) => localStorage.setItem(PEDIDOS, JSON.stringify({ ...indicesPedidos(), [codigo]: Date.now() }));
+
+/* ---------- Avisos e icono ---------- */
+
+/** Los que salen o bajan a buen precio y son como el que se busca, y todo lo que les pase a los que interesan. */
+async function avisar(cambios, contestar) {
+  const { ahora } = busqueda();
+  const vistos = new Set();
+  const lista = [];
+  for (const c of cambios) {
+    const interesa = (estado.datos.notas[c.v.clave] || {}).estado === 'Me interesa';
+    if (!interesa && !(esBuenPrecio(c.v) && ahora(c.v))) continue;
+    if (c.v.ids.some((id) => vistos.has(id))) continue; // el mismo anuncio puede llegar por dos alertas
+    for (const id of c.v.ids) vistos.add(id);
+    lista.push({ ...c, interesa });
+  }
+  lista.sort((a, b) => Number(b.interesa) - Number(a.interesa) || b.v.fin.localeCompare(a.v.fin));
+  const avisos = lista.map((c) => ({ texto: textoDeCambio(c), orden: { tipo: 'abrir', clave: c.v.clave, zona: c.zona } }));
+  if (avisos.length > AVISOS_A_LA_VEZ) avisos.splice(AVISOS_A_LA_VEZ - 1, Infinity, { texto: `Y ${num(avisos.length - AVISOS_A_LA_VEZ + 1)} más. Están en el Radar.`, orden: { tipo: 'ir', vista: 'anticipar' } });
+  if (!avisos.length && contestar) avisos.push({ texto: 'Al día. No hay nada nuevo a buen precio.', orden: { tipo: 'ir', vista: 'anticipar' } });
+  if (avisos.length) await llamar('avisar', avisos);
+}
+
+/** De un vistazo, los que conviene mirar. Si el icono falla, la ventana funciona igual. */
+const pintarBandeja = () => void llamar('bandeja', contenidoDeLaBandeja()).catch(() => {});
+function contenidoDeLaBandeja() {
+  if (estado.ejemplo || !estado.analisis) return { resumen: suyo.cuenta ? 'Radar de vivienda. Buscando tus alertas' : 'Radar de vivienda. Sin correo conectado', lineas: [] };
+  const { comparables, prevision } = estado.analisis;
+  const vivas = enVenta(comparables);
+  const bajaran = Math.round(rebajasEsperadas(vivas, prevision).esperadas);
+  const buenas = convieneMirar();
+  const leido = ultima.cuando ? `. Correo leído a las ${momentoLocal(ultima.cuando).slice(11)}` : '';
+  return {
+    resumen: `${cuantos(vivas.length, 'piso')} en venta${leido}`,
+    lineas: [
+      { texto: bajaran ? `En 30 días bajarán unos ${num(bajaran)} de ${num(vivas.length)}` : 'No se esperan rebajas en 30 días', orden: { tipo: 'ir', vista: 'anticipar' } },
+      { texto: `${buenas.length ? 'A buen precio' : 'Ninguno a buen precio'}${busqueda().pedido ? ', como el que buscas' : ' ahora mismo'}` },
+      ...buenas.map(({ v }) => ({ texto: `${eur(v.precio)}  ${nombreDeVivienda(v)}, ${num(v.m2)} m², ${textoDiferencia(v)}`, orden: { tipo: 'abrir', clave: v.clave, zona: estado.zona.id } })),
+    ],
+  };
+}
+
+/* ---------- Versiones ---------- */
+
+async function buscarVersion() {
+  try {
+    const nueva = await llamar('buscarVersion');
+    if (!nueva || $('aviso-version')) return;
+    const aviso = Object.assign(document.createElement('aside'), { id: 'aviso-version', className: 'recuadro suelto' });
+    aviso.innerHTML = `<span>Hay una versión nueva del Radar, la ${esc(nueva.version)}. <a href="${esc(nueva.enlace)}" target="_blank" rel="noopener noreferrer">Descargarla</a></span><button>Ahora no</button>`;
+    aviso.querySelector('button').onclick = () => aviso.remove();
+    document.querySelector('header').after(aviso);
+  } catch (error) {
+    // Sin red: se mira mañana
+  }
+}
+
+return { anfitrionPrograma };
 })();
 
 /* ========== src/web/lienzo.js ========== */
@@ -5650,304 +6628,6 @@ function teselas(proyeccion, px) {
 }
 
 return { iniciarMapa, mostrarEnMapa, reiniciarMapa, pintarMapa };
-})();
-
-/* ========== src/web/graficos.js ========== */
-const web_graficos = (() => {
-const { num } = web_formato;
-
-/** Gráficos SVG sin librerías. Cada función escribe dentro de un <svg> ya colocado. */
-
-/** Ancho de una letra de los ejes, en píxeles, con algo de aire. */
-const LETRA = 7;
-
-/**
- * Dibuja los ejes y deja que `dibujar(X, Y)` pinte los datos con las escalas. Sin
- * `marcasX`, el eje horizontal lleva tres: principio, mitad y final.
- *
- * @param {SVGElement} svg
- * @param {{x: number[], y: number[], textoX: Function, textoY: Function, marcasX?: number[]}} opciones
- */
-function graficoConEjes(svg, { x, y, textoX, textoY, marcasX }, dibujar) {
-  const ancho = svg.clientWidth || 420;
-  const alto = svg.clientHeight || 260;
-  const margen = { izquierda: 68, derecha: 12, arriba: 14, abajo: 26 };
-  const X = (v) => redondo(margen.izquierda + ((v - x[0]) / (x[1] - x[0])) * (ancho - margen.izquierda - margen.derecha));
-  const Y = (v) => redondo(alto - margen.abajo - ((v - y[0]) / (y[1] - y[0])) * (alto - margen.arriba - margen.abajo));
-
-  const paso = pasoLegible((y[1] - y[0]) / 4);
-  let fondo = '';
-  for (let v = Math.ceil(y[0] / paso) * paso; v <= y[1] + 1e-9; v += paso) {
-    fondo += `<line x1="${margen.izquierda}" x2="${ancho - margen.derecha}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>`;
-    fondo += `<text x="${margen.izquierda - 8}" y="${Y(v) + 4}" text-anchor="end">${textoY(v)}</text>`;
-  }
-  const marcas = marcasX || [x[0], (x[0] + x[1]) / 2, x[1]];
-  let ocupado = -Infinity;
-  marcas.forEach((v, i) => {
-    const ancla = marcasX ? 'middle' : i === 0 ? 'start' : i === marcas.length - 1 ? 'end' : 'middle';
-    const texto = textoX(v);
-    // Si la anterior no deja sitio, esta se queda sin nombre
-    const mitad = (texto.length * LETRA) / 2;
-    if (marcasX && X(v) - mitad < ocupado) return;
-    ocupado = X(v) + mitad;
-    fondo += `<text x="${X(v)}" y="${alto - 6}" text-anchor="${ancla}">${texto}</text>`;
-  });
-  svg.setAttribute('viewBox', `0 0 ${ancho} ${alto}`);
-  svg.innerHTML = fondo + dibujar(X, Y);
-}
-
-const redondo = (v) => Math.round(v * 10) / 10;
-
-/** 1, 2, 2,5, 5 o 10 por una potencia de diez. */
-function pasoLegible(minimo) {
-  const magnitud = 10 ** Math.floor(Math.log10(minimo));
-  return [1, 2, 2.5, 5, 10].map((m) => m * magnitud).find((p) => p >= minimo) || minimo;
-}
-
-/** Límites del eje con algo de aire arriba y abajo. */
-function limites(valores) {
-  const [min, max] = [Math.min(...valores), Math.max(...valores)];
-  const aire = Math.max((max - min) * 0.18, max * 0.03);
-  return [min - aire, max + aire];
-}
-
-const linea = (puntos, color, extra = '') =>
-  `<path d="M${puntos.map((p) => p.join(' ')).join('L')}" fill="none" stroke="${color}" stroke-width="2" ${extra}/>`;
-
-const punto = (x, y, color, ayuda, r = 5) =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="var(--bg)" stroke-width="2" data-ayuda="${ayuda}"/>`;
-
-/**
- * Barras horizontales con su valor al final.
- *
- * @param {{nombre: string, valor: number, texto?: string, color?: string}[]} filas `nombre` y `texto` son HTML
- */
-function barras(filas) {
-  const maximo = Math.max(...filas.map((f) => f.valor));
-  return `<div class="barras">${filas
-    .map(
-      (f) =>
-        `<div><span>${f.nombre}</span><span class="pista"><i style="width:${(f.valor / maximo) * 100}%;background:${f.color || 'var(--s1)'}"></i></span><b>${f.texto || num(f.valor)}</b></div>`,
-    )
-    .join('')}</div>`;
-}
-
-/** Franja con el rango de un valor, el valor central y, si se da, el precio que se pide. */
-function franja({ minimo, valor, maximo, precio, texto }) {
-  const desde = Math.min(minimo, precio || minimo) * 0.96;
-  const hasta = Math.max(maximo, precio || maximo) * 1.04;
-  const x = (v) => `${((v - desde) / (hasta - desde)) * 100}%`;
-  return `<div class="franja" role="img" aria-label="Rango de ${texto(minimo)} a ${texto(maximo)}, valor ${texto(valor)}${precio ? `, piden ${texto(precio)}` : ''}">
-    <i class="rango" style="left:${x(minimo)};right:calc(100% - ${x(maximo)})"></i>
-    <i class="centro" style="left:${x(valor)}"></i>${precio ? `<i class="pedido" style="left:${x(precio)}"></i><small class="piden" style="left:${x(precio)}">piden</small>` : ''}
-    <small style="left:${x(minimo)}">${texto(minimo)}</small><small class="fin" style="right:calc(100% - ${x(maximo)})">${texto(maximo)}</small></div>`;
-}
-
-return { graficoConEjes, limites, linea, punto, barras, franja };
-})();
-
-/* ========== src/web/vistas/anticipar.js ========== */
-const web_vistas_anticipar = (() => {
-const { HORIZONTE, PREVIAS, TRAMOS, calendarioDeRebajas, comprobarPrevision, enVenta, pronosticar, rebajasEsperadas, ritmoDeAltas, tendenciaDeSalida } = nucleo_prevision;
-const { sumarDias } = nucleo_fechas;
-const { numeroEscrito } = nucleo_texto;
-const { $, esc, tabla, valorDe } = web_dom;
-const { emitir, estado } = web_estado;
-const { cuantos, eur, fecha, miles, nombreDeVivienda, num, pct, pctConSigno, rasgosDeVivienda, textoDiferencia } = web_formato;
-const { barras } = web_graficos;
-
-/**
- * Vista «Anticipar»: lo que el histórico dice de los próximos 30 días. Qué pisos pueden
- * bajar y cuándo, cuáles no esperan, cada cuánto sale uno como el que se busca y hacia
- * dónde va el precio. Y cuánto se ha acertado hasta ahora.
- */
-
-const CAMPOS_ANTICIPAR = ['a-precio', 'a-m2', 'a-hab', 'a-ascensor'];
-
-const TANDA = 8;
-/** Lo que tiene que estar por debajo de su valor para no dejarlo pasar. */
-const BUEN_PRECIO = -0.1;
-const DIAS_FRESCOS = 30;
-/** Con menos rebajas propias pesa más lo que se publica del mercado. */
-const POCAS_REBAJAS = 10;
-
-let todas = false;
-
-function iniciarAnticipar() {
-  for (const id of CAMPOS_ANTICIPAR) {
-    $(id).addEventListener('input', () => {
-      todas = false;
-      pintarAnticipar();
-    });
-  }
-  $('vista-anticipar').addEventListener('click', (e) => {
-    const boton = e.target.closest('button');
-    if (!boton) return;
-    if (boton.id === 'anticipar-mas') {
-      todas = true;
-      pintarAnticipar();
-    } else if (boton.dataset.abrir) emitir('abrir', boton.dataset.abrir);
-  });
-}
-
-/** ¿Es como la que se busca? */
-function filtro() {
-  const [precio, m2] = ['a-precio', 'a-m2'].map((id) => numeroEscrito(valorDe(id)));
-  const hab = Number(valorDe('a-hab'));
-  const ascensor = valorDe('a-ascensor');
-  const pedido = Boolean(precio || m2 || hab || ascensor);
-  const cumple = (v, importe) => (!precio || importe <= precio) && (!m2 || v.m2 >= m2) && (v.hab || 0) >= hab && (!ascensor || v.asc === 1);
-  return { pedido, ahora: (v) => cumple(v, v.precio), alSalir: (v) => cumple(v, v.precioInicial) };
-}
-
-function pintarAnticipar() {
-  const { comparables, prevision } = estado.analisis;
-  const busca = filtro();
-  const vivas = enVenta(comparables);
-  $('anticipar-titulo').textContent = titular(vivas, prevision);
-  $('anticipar-origen').textContent = origen(prevision);
-  const suyas = vivas.filter(busca.ahora).map((v) => ({ v, p: pronosticar(v, prevision) })).filter((x) => x.p);
-  $('anticipar-rebajas').innerHTML = calendario(suyas, prevision);
-  $('anticipar-urgentes').innerHTML = urgentes(suyas);
-  $('anticipar-altas').innerHTML = altas(busca);
-  $('anticipar-cuando').innerHTML = cuandoBajan(prevision);
-  $('anticipar-tendencia').innerHTML = tendencia();
-  $('anticipar-prueba').innerHTML = prueba();
-}
-
-function titular(vivas, prevision) {
-  if (!vivas.length) return 'Todavía no hay pisos en venta que seguir';
-  const { esperadas } = rebajasEsperadas(vivas, prevision);
-  const n = Math.round(esperadas);
-  if (!n) return `En los próximos ${HORIZONTE} días no se espera ninguna rebaja entre ${cuantos(vivas.length, 'piso')} en venta`;
-  return `En los próximos ${HORIZONTE} días ${n === 1 ? 'bajará de precio uno' : `bajarán de precio unos ${num(n)}`} de los ${num(vivas.length)} pisos en venta`;
-}
-
-function origen(prevision) {
-  const vivas = enVenta(estado.analisis.comparables);
-  const { minimo, maximo } = rebajasEsperadas(vivas, prevision);
-  const margen = vivas.length ? `Entre ${num(Math.floor(minimo))} y ${num(Math.ceil(maximo))}. ` : '';
-  if (prevision.rebajas < POCAS_REBAJAS) {
-    return `${margen}${prevision.rebajas ? `Tu histórico solo ha visto ${cuantos(prevision.rebajas, 'rebaja')}` : 'Tu histórico no ha visto ninguna rebaja'}: de momento pesa más lo que se publica del mercado. Cada correo lo afina.`;
-  }
-  return `${margen}Es lo que enseñan las ${num(prevision.rebajas)} rebajas que ha visto el histórico.`;
-}
-
-/* ---------- Cuándo puede bajar cada uno ---------- */
-
-function calendario(suyas, prevision) {
-  if (!suyas.length) return '<p class="vacio">Ninguno de los que siguen en venta es como el que buscas.</p>';
-  const orden = suyas.slice().sort((a, b) => b.p.probabilidad - a.p.probabilidad);
-  const visibles = todas ? orden : orden.slice(0, TANDA);
-  const { hoy } = estado;
-  const marcas = [0, 10, 20, 30].map((d) => `<span style="left:${(d / HORIZONTE) * 100}%">${d ? fecha(sumarDias(hoy, d)) : 'hoy'}</span>`).join('');
-  return `<div class="parte"><div class="parte-cabeza"><span></span><span class="fechas">${marcas}</span><span class="der">Baja en ${HORIZONTE} días</span></div>
-    ${visibles.map((x) => fila(x, prevision)).join('')}
-    ${visibles.length < orden.length ? `<button class="mas" id="anticipar-mas">Ver los ${num(orden.length)}</button>` : ''}</div>`;
-}
-
-function fila({ v, p }, prevision) {
-  const tramos = calendarioDeRebajas(v, prevision)
-    .map((t) => `<i style="left:${(t.desde / HORIZONTE) * 100}%;width:${((t.hasta - t.desde) / HORIZONTE) * 100}%;background:color-mix(in oklab, var(--s1) ${Math.round(8 + 92 * t.peso)}%, var(--soft))"></i>`)
-    .join('');
-  return `<button class="parte-fila" data-abrir="${esc(v.clave)}">
-    <span class="quien"><b>${esc(nombreDeVivienda(v))}</b> <span class="cuanto">${eur(v.precio)}</span><small>${esc(rasgosDeVivienda(v))}. ${esc(historia(p))}</small></span>
-    <span class="franja-dias" title="${esc(textoDeVentana(p) || 'Sin una fecha más probable que otra')}">${tramos}</span>
-    <span class="der"><b>${pct(p.probabilidad)}</b><small>se quedaría en ${miles(p.precio)}</small></span></button>`;
-}
-
-/** «Ha bajado dos veces; lleva 9 días con este precio» */
-function historia(p) {
-  const veces = p.previas === 1 ? 'Ha bajado una vez' : p.previas ? `Ha bajado ${p.previas} veces` : 'No ha bajado nunca';
-  return `${veces}; ${p.quieto ? `lleva ${cuantos(p.quieto, 'día')} con este precio` : 'el precio es de hoy'}`;
-}
-
-function textoDeVentana(p) {
-  if (!p.ventana) return '';
-  const [desde, hasta] = [p.ventana.desde, p.ventana.hasta].map((f) => fecha(f));
-  return p.ventana.desde === estado.hoy ? `hasta el ${hasta}` : `del ${desde} al ${hasta}`;
-}
-
-/* ---------- Los que conviene mirar ya ---------- */
-
-function urgentes(suyas) {
-  const buenas = suyas
-    .filter(({ v }) => v.valor && !v.sospechosa && ['alta', 'media'].includes(v.valor.nivel) && v.diferencia <= BUEN_PRECIO && v.silencio <= DIAS_FRESCOS)
-    .sort((a, b) => a.p.quieto - b.p.quieto) // en los que acaban de salir o de bajar es donde cuentan los días
-    .slice(0, 6);
-  if (!buenas.length) return `<p>Ahora mismo no hay ninguno un ${pct(-BUEN_PRECIO)} por debajo de su valor con datos fiables.</p>`;
-  return `<div class="lista-corta">${buenas
-    .map(({ v, p }) => `<button class="vivienda-corta" data-abrir="${esc(v.clave)}">
-      <span><b>${esc(nombreDeVivienda(v))}</b><small>${esc(rasgosDeVivienda(v))}</small></span>
-      <span class="der"><b>${eur(v.precio)}</b><small>${esc(textoDiferencia(v))}</small></span>
-      <small class="entera">${esc(historia(p))}. Esperar ${HORIZONTE} días ahorra de media ${eur(Math.round(p.ahorro / 100) * 100)}. Que para entonces ya no esté: ${pct(1 - p.sigue * (1 - p.seVa))}.</small></button>`)
-    .join('')}</div>`;
-}
-
-/* ---------- Los que van a salir ---------- */
-
-function altas(busca) {
-  const { comparables, hoy } = estado.analisis;
-  const como = ritmoDeAltas(comparables, hoy, busca.alSalir);
-  if (!como || !como.n) return '<p>Todavía no ha salido ninguno así desde que empezó el histórico.</p>';
-  const baratas = ritmoDeAltas(comparables, hoy, (v) => busca.alSalir(v) && Boolean(v.valor) && !v.sospechosa && v.precioInicial / (v.valor.em2 * v.m2) - 1 <= BUEN_PRECIO);
-  const hace = (v) => (v.inicio === hoy ? 'hoy' : `hace ${cuantos(Math.round((Date.parse(hoy) - Date.parse(v.inicio)) / 864e5), 'día')}`);
-  const cada = (r) => (r.cadaCuanto < 1.5 ? 'cada día' : `cada ${cuantos(Math.round(r.cadaCuanto), 'día')}`);
-  const nombre = busca.pedido ? 'Uno como el que buscas' : 'Un piso nuevo';
-  return `<p><b class="grande">${como.cadaCuanto < 1.5 ? 'A diario' : `Cada ${num(Math.round(como.cadaCuanto))} días`}</b></p>
-    <p>${nombre} sale ${cada(como)}: ${num(como.n)} en ${num(como.observado)} días. ${
-      baratas.n
-        ? `Y al menos un ${pct(-BUEN_PRECIO)} por debajo de su valor, <b>${cada(baratas)}</b>; el último, ${hace(baratas.ultima)}. Que salga otro así antes de un mes: ${pct(Math.min(0.99, baratas.otraEnElPlazo))}.`
-        : `Ninguno salió un ${pct(-BUEN_PRECIO)} por debajo de su valor.`
-    }</p>
-    <p class="nota">Cuenta los vistos desde su alta. Lo que tu alerta no deja pasar no está aquí.</p>`;
-}
-
-/* ---------- Cómo se baja en la zona ---------- */
-
-function cuandoBajan(prevision) {
-  const alMes = (quieto, previas) => 1 - Math.exp(-HORIZONTE * prevision.tasa(quieto, previas));
-  const filas = TRAMOS.map((t) => ({ nombre: t.nombre, valor: alMes(t.desde, 0), texto: pct(alMes(t.desde, 0)) }));
-  const { una, varias } = prevision.efectos;
-  const { media, bajo, alto } = prevision.tamano;
-  const veces = (e) => num(e.factor, 1);
-  return `<p>Probabilidad de bajar en un mes de un piso que aún no lo ha hecho, según lo que lleva quieto su precio.</p>${barras(filas)}
-    <p>${PREVIAS[1].nombre.replace('Ha', 'Si ya ha')}, se multiplica por ${veces(una)}; si dos o más, por ${veces(varias)}. Cada rebaja es de un ${pct(media, 1)} de media${bajo ? `, y la mitad están entre el ${pct(bajo, 1)} y el ${pct(alto, 1)}` : ''}.</p>`;
-}
-
-function tendencia() {
-  const { comparables, modelo } = estado.analisis;
-  const t = tendenciaDeSalida(comparables, modelo);
-  if (!t) return '<p>Hacen falta tres meses de correos y 40 pisos vistos desde su alta.</p>';
-  const claro = Math.abs(t.alMes) > t.margen;
-  const desde = fecha(t.desde, estado.hoy);
-  const frase = !claro ? 'Plano' : t.alMes > 0 ? 'Subiendo' : 'Bajando';
-  return `<p><b class="grande">${frase}</b></p>
-    <p>A igualdad de piso, el precio con el que salen se mueve un ${pctConSigno(t.alMes, 1)} al mes desde el ${desde}, con un margen de ${num(t.margen * 100, 1)} puntos.${claro ? '' : ' No se distingue de cero.'}</p>
-    <p class="nota">Lo ves según sale cada anuncio. El índice oficial del INE se conoce más de dos meses después de cerrar el trimestre.</p>`;
-}
-
-/* ---------- ¿Acierta? ---------- */
-
-const pruebas = new WeakMap();
-/** Es lo único que tarda: se hace una vez por histórico. */
-function hacerPrueba() {
-  const { historico, comparables, hoy, zona } = estado.analisis;
-  if (!pruebas.has(historico)) pruebas.set(historico, comprobarPrevision(comparables, hoy, zona.municipio));
-  return pruebas.get(historico);
-}
-
-function prueba() {
-  const q = hacerPrueba();
-  if (!q) return '<p>Se podrá comprobar cuando el histórico tenga cuatro meses: se vuelve atrás, se pronostica con lo que se sabía ese día y se mira qué pasó.</p>';
-  const filas = q.grupos.map((g) => [g.nombre, pct(g.previsto), `<b>${pct(g.real)}</b>`]);
-  filas.push(['Todos', pct(q.previsto), `<b>${pct(q.real)}</b>`]);
-  return `<p>Se vuelve a ${q.fechas} fechas pasadas, se pronostica con lo que se sabía ese día y se mira cuántos bajaron en los ${HORIZONTE} siguientes.</p>
-    ${tabla(['Pisos, por pronóstico', 'Pronosticado', 'Bajaron'], filas, '-nn')}
-    <p class="nota">Dice quién tiene más papeletas, no quién va a bajar: la mayoría no baja. El que se vende sin avisar cuenta como que no bajó.</p>`;
-}
-
-return { CAMPOS_ANTICIPAR, iniciarAnticipar, pintarAnticipar, historia, textoDeVentana };
 })();
 
 /* ========== src/web/vistas/barrios.js ========== */
@@ -8282,11 +8962,12 @@ return { arrancar };
 const web_arranque = (() => {
 const { anfitrionGoogle } = web_anfitriones_google;
 const { anfitrionLocal } = web_anfitriones_local;
+const { anfitrionPrograma } = web_anfitriones_programa;
 const { arrancar } = web_principal;
 
-/** Elige dónde guarda: en la hoja del usuario si la sirve Apps Script; si no, en el navegador. */
+/** Elige dónde guarda: en el ordenador si es el programa, en la hoja del usuario si la sirve Apps Script y, si no, en el navegador. */
 const enGoogle = Boolean(window.google && window.google.script && window.google.script.run);
-arrancar(enGoogle ? anfitrionGoogle : anfitrionLocal);
+arrancar(window.programa && window.programa.pedir ? anfitrionPrograma : enGoogle ? anfitrionGoogle : anfitrionLocal);
 
 return {  };
 })();

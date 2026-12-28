@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="https://github.com/royo-cloud/radar-vivienda/actions/workflows/ci.yml"><img alt="Pruebas" src="https://github.com/royo-cloud/radar-vivienda/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Versión 1.1.0" src="https://img.shields.io/badge/versi%C3%B3n-1.1.0-0c5a42"></a>
+  <a href="CHANGELOG.md"><img alt="Versión 1.2.0" src="https://img.shields.io/badge/versi%C3%B3n-1.2.0-0c5a42"></a>
   <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-0c5a42"></a>
-  <a href="docs/arquitectura.md"><img alt="Sin dependencias en ejecución" src="https://img.shields.io/badge/dependencias-0-0c5a42"></a>
+  <a href="docs/arquitectura.md#decisiones"><img alt="Sin paquetes de terceros" src="https://img.shields.io/badge/dependencias-0-0c5a42"></a>
 </p>
 
 <p align="center">
-  <b><a href="https://royo-cloud.github.io/radar-vivienda/">Probar la demostración</a></b> ·
-  <a href="docs/instalacion.md">Instalar</a> ·
+  <b><a href="docs/instalacion.md#programa-para-windows-y-mac">Descargar para Windows y Mac</a></b> ·
+  <a href="https://royo-cloud.github.io/radar-vivienda/">Probar la demostración</a> ·
   <a href="docs/tasacion.md">Cómo valora</a> ·
   <a href="README.en.md">English</a>
 </p>
@@ -29,6 +29,7 @@ Eso no está en ningún portal ni en ninguna estadística: sale de tu propio his
 
 ## Qué hace
 
+- **Vigila por ti.** El programa para Windows y Mac lee tu correo cada media hora y te avisa cuando sale o baja un piso a buen precio como el que buscas.
 - **Anticipa las rebajas.** Cuenta cada cuánto bajan los pisos de tu zona según los días que llevan con el mismo precio y las veces que ya han bajado, y calcula la probabilidad de cada uno a 30 días. Luego vuelve atrás y comprueba si se cumplió.
 - **Dice si hay prisa.** Lo que se ahorra de media por esperar un mes, la probabilidad de que el piso ya no esté y cada cuánto sale otro igual de bueno.
 - **Junta los anuncios repetidos.** El mismo piso publicado tres veces cuenta como uno, con todos sus días y todas sus rebajas.
@@ -38,7 +39,7 @@ Eso no está en ningún portal ni en ninguna estadística: sale de tu propio his
 - **Sirve desde el primer correo.** Mientras tu histórico es corto parte de lo que ya se sabe: lo que cambia el precio cada rasgo, medido con 147.536 inmuebles, y lo que se publica del mercado. En Madrid, también del precio escriturado de sus 135 barrios.
 - **Echa las cuentas.** ITP de tu comunidad, gastos, reforma, lo que prestaría el banco si la tasación sale baja y lo que rentaría en alquiler.
 - **Vale para cualquier sitio de España.** Cada alerta es una zona: un barrio, un pueblo o varias alertas juntas.
-- **Es solo tuyo.** Sin servidor, sin cuenta, sin dependencias. No entra en los portales: lee lo que ellos te han mandado.
+- **Es solo tuyo.** Sin servidor, sin cuenta, sin paquetes de terceros. No entra en los portales: lee lo que ellos te han mandado.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/tasar-oscuro.png">
@@ -53,12 +54,13 @@ Eso no está en ningún portal ni en ninguna estadística: sale de tu propio his
 
 | Quiero… | Qué hay que hacer |
 | --- | --- |
+| **Que se actualice solo y me avise** | Descarga el programa para [Windows](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Windows.exe) o [Mac](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Mac.dmg) y [conecta tu correo](docs/instalacion.md#programa-para-windows-y-mac) |
 | **Ver cómo es** | Abre la [demostración](https://royo-cloud.github.io/radar-vivienda/), o [descarga `radar.html`](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/radar.html) y ábrelo |
-| **Que se actualice solo** | Con Gmail: una hoja de cálculo de Google y [tres archivos que se pegan](docs/instalacion.md#recolector-para-gmail) |
+| **Que funcione con el ordenador apagado** | Con Gmail: una hoja de cálculo de Google y [tres archivos que se pegan](docs/instalacion.md#recolector-para-gmail) |
 | **Cargar una copia de mi correo** | [Descarga `radar.html`](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/radar.html), ábrelo y [arrastra el `.zip` de Google Takeout](docs/instalacion.md#página-con-una-copia-del-correo), un `.mbox` o los `.eml` |
 | **Usarlo desde la terminal** | `npx github:royo-cloud/radar-vivienda importar alertas.mbox --situar`, con Node 22 y Git ([más](docs/instalacion.md#línea-de-comandos)) |
 
-**¿Aún no tienes alertas?** Créalas hoy en idealista y en Fotocasa, una por barrio y con filtros amplios: sin precio máximo, que recorta lo que se aprende. Los correos se van guardando solos aunque no instales nada, y el día que los cargues el Radar los lee todos.
+**¿Aún no tienes alertas?** Créalas hoy en idealista y en Fotocasa, una por barrio y con filtros amplios: sin precio máximo, que recorta lo que se aprende. Los correos se van guardando solos aunque no instales nada, y el día que lo conectes el Radar los lee todos.
 
 **¿Buscas en Madrid y no sabes dónde?** La pestaña [Barrios](https://royo-cloud.github.io/radar-vivienda/#barrios) dice en cuáles llega tu presupuesto y si lo que piden por un piso es mucho, sin alertas ni correos.
 
@@ -104,11 +106,11 @@ flowchart LR
   valoracion --> salidas["GeoLibre,<br>GeoJSON, CSV"]
 ```
 
-Un solo motor de cálculo en JavaScript, sin paquetes, que corre igual en el navegador y en Node; el recolector de Google usa los mismos lectores de correo. Para que lea otro portal basta [un archivo](docs/portales.md), y para meterlo en otra aplicación, [un adaptador](docs/arquitectura.md#llevarlo-a-otro-sitio).
+Un solo motor de cálculo en JavaScript, sin paquetes, que corre igual en el navegador, en Node y en el programa de escritorio; el recolector de Google usa los mismos lectores de correo. Para que lea otro portal basta [un archivo](docs/portales.md), y para meterlo en otra aplicación, [un adaptador](docs/arquitectura.md#llevarlo-a-otro-sitio).
 
 | Documentación | |
 | --- | --- |
-| [Instalación](docs/instalacion.md) | Las tres formas de usarlo y los problemas frecuentes |
+| [Instalación](docs/instalacion.md) | Las cuatro formas de usarlo y los problemas frecuentes |
 | [Metodología](docs/metodologia.md) | Del correo al valor, con todas las constantes |
 | [Métricas de tasación](docs/tasacion.md) | Qué miran tasadores, bancos y supervisores |
 | [Fuentes](docs/fuentes.md) | Qué se consulta, con qué licencia, y la tabla del ITP |

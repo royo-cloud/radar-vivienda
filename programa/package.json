@@ -1,0 +1,27 @@
+{
+  "name": "radar-de-vivienda",
+  "productName": "Radar de vivienda",
+  "version": "1.2.0",
+  "description": "Lee tus alertas de idealista y Fotocasa, guarda su histórico y avisa de los pisos a buen precio.",
+  "homepage": "https://github.com/royo-cloud/radar-vivienda",
+  "license": "MIT",
+  "author": "royo-cloud",
+  "private": true,
+  "type": "module",
+  "main": "contenido/src/programa/principal.js",
+  "scripts": {
+    "preparar": "node preparar.js",
+    "abrir": "npm run preparar && electron .",
+    "empaquetar": "npm run preparar && electron-builder --config empaquetado.json --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "minimatch@9": "11.0.28",
+    "minimatch@10": "11.0.28",
+    "semver@7.7": "7.8.6",
+    "tar@7": "8.2.3"
+  }
+}

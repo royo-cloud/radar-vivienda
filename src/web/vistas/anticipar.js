@@ -1,5 +1,6 @@
 import { HORIZONTE, PREVIAS, TRAMOS, calendarioDeRebajas, comprobarPrevision, enVenta, pronosticar, rebajasEsperadas, ritmoDeAltas, tendenciaDeSalida } from '../../nucleo/prevision.js';
 import { sumarDias } from '../../nucleo/fechas.js';
+import { BUEN_PRECIO, esBuenPrecio } from '../../nucleo/novedades.js';
 import { numeroEscrito } from '../../nucleo/texto.js';
 import { $, esc, tabla, valorDe } from '../dom.js';
 import { emitir, estado } from '../estado.js';
@@ -15,8 +16,6 @@ import { barras } from '../graficos.js';
 export const CAMPOS_ANTICIPAR = ['a-precio', 'a-m2', 'a-hab', 'a-ascensor'];
 
 const TANDA = 8;
-/** Lo que tiene que estar por debajo de su valor para no dejarlo pasar. */
-const BUEN_PRECIO = -0.1;
 const DIAS_FRESCOS = 30;
 /** Con menos rebajas propias pesa más lo que se publica del mercado. */
 const POCAS_REBAJAS = 10;
@@ -40,8 +39,8 @@ export function iniciarAnticipar() {
   });
 }
 
-/** ¿Es como la que se busca? */
-function filtro() {
+/** ¿Es como la que se busca? Lo dicen los campos de esta vista. */
+export function busqueda() {
   const [precio, m2] = ['a-precio', 'a-m2'].map((id) => numeroEscrito(valorDe(id)));
   const hab = Number(valorDe('a-hab'));
   const ascensor = valorDe('a-ascensor');
@@ -52,13 +51,13 @@ function filtro() {
 
 export function pintarAnticipar() {
   const { comparables, prevision } = estado.analisis;
-  const busca = filtro();
+  const busca = busqueda();
   const vivas = enVenta(comparables);
   $('anticipar-titulo').textContent = titular(vivas, prevision);
   $('anticipar-origen').textContent = origen(prevision);
   const suyas = vivas.filter(busca.ahora).map((v) => ({ v, p: pronosticar(v, prevision) })).filter((x) => x.p);
   $('anticipar-rebajas').innerHTML = calendario(suyas, prevision);
-  $('anticipar-urgentes').innerHTML = urgentes(suyas);
+  $('anticipar-urgentes').innerHTML = urgentes();
   $('anticipar-altas').innerHTML = altas(busca);
   $('anticipar-cuando').innerHTML = cuandoBajan(prevision);
   $('anticipar-tendencia').innerHTML = tendencia();
@@ -120,11 +119,20 @@ export function textoDeVentana(p) {
 
 /* ---------- Los que conviene mirar ya ---------- */
 
-function urgentes(suyas) {
-  const buenas = suyas
-    .filter(({ v }) => v.valor && !v.sospechosa && ['alta', 'media'].includes(v.valor.nivel) && v.diferencia <= BUEN_PRECIO && v.silencio <= DIAS_FRESCOS)
+/** Los que están a buen precio y son como el que se busca, cada uno con su pronóstico. */
+export function convieneMirar() {
+  const { comparables, prevision } = estado.analisis;
+  const busca = busqueda();
+  return enVenta(comparables)
+    .filter((v) => esBuenPrecio(v) && v.silencio <= DIAS_FRESCOS && busca.ahora(v))
+    .map((v) => ({ v, p: pronosticar(v, prevision) }))
+    .filter((x) => x.p)
     .sort((a, b) => a.p.quieto - b.p.quieto) // en los que acaban de salir o de bajar es donde cuentan los días
     .slice(0, 6);
+}
+
+function urgentes() {
+  const buenas = convieneMirar();
   if (!buenas.length) return `<p>Ahora mismo no hay ninguno un ${pct(-BUEN_PRECIO)} por debajo de su valor con datos fiables.</p>`;
   return `<div class="lista-corta">${buenas
     .map(({ v, p }) => `<button class="vivienda-corta" data-abrir="${esc(v.clave)}">

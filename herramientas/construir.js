@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { SERVICIOS } from '../src/fuentes/servicios.js';
 
 export const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8')).version;
@@ -82,9 +83,6 @@ function fuentes() {
 /** Dentro de <script>, «</script» y «<!--» cerrarían la etiqueta antes de tiempo. */
 export const paraScript = (texto) => texto.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 
-/** La página solo puede hablar con estos servicios. El navegador bloquea cualquier otra salida. */
-const SERVICIOS = ['https://www.cartociudad.es', 'https://ovc.catastro.meh.es', 'https://servicios.ine.es', 'https://services-eu1.arcgis.com'];
-
 export function pagina({ programa, cabecera, datos = '' }) {
   return readFileSync(join(RAIZ, 'src/web/index.html'), 'utf8')
     .replace('<!-- cabecera -->', () => `${cabecera}<style>\n${readFileSync(join(RAIZ, 'src/web/estilos.css'), 'utf8')}</style>`)
@@ -95,6 +93,7 @@ export function pagina({ programa, cabecera, datos = '' }) {
 export function construir() {
   const programa = paraScript(`\n(() => {\n'use strict';\n\n${unir('src/web/arranque.js')}\n})();\n`);
   const huella = createHash('sha256').update(programa).digest('base64');
+  // La página solo puede hablar con esos servicios: el navegador bloquea cualquier otra salida
   const politica = [
     "default-src 'none'", `script-src 'sha256-${huella}'`, "style-src 'unsafe-inline'", 'font-src data:', 'img-src data: https://www.ign.es',
     `connect-src ${SERVICIOS.join(' ')}`, "base-uri 'none'", "form-action 'none'",

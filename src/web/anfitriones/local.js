@@ -20,6 +20,8 @@ import { cuantos, num } from '../formato.js';
 const ALMACEN = 'partes';
 const PARTES = ['zonas', 'eventos', 'calles', 'notariado', 'indices', 'notas', 'referencias', 'poligonos', 'fincas'];
 const PAUSA = 250;
+/** Una consulta que falla se deja para otra vez; tres seguidas es que el servicio no contesta. */
+const FALLOS_SEGUIDOS = 3;
 
 /**
  * Base de datos del navegador. Una página creada por la línea de comandos usa la
@@ -72,6 +74,12 @@ async function leerGuardados() {
   return guardados;
 }
 
+/** La ciudad inventada. */
+export function datosDeEjemplo() {
+  const { hoy, ...demo } = incrustados('datos-demo') || {};
+  return { datos: { ...datosVacios(), ...demo }, ejemplo: true, hoy: hoy || fechaLocal(new Date()) };
+}
+
 /** Los avisos son los de la página; lo demás (notas, costes, calles situadas aquí) se guardó en el navegador. */
 function completarIncluidos({ zonas, eventos, calles }, guardados) {
   const clave = (c) => `${c.zona}|${c.municipio}|${c.clave}`;
@@ -93,15 +101,15 @@ export const anfitrionLocal = {
       return { datos: completarIncluidos(incluidos, await leerGuardados()), ejemplo: false, hoy: hoyReal };
     }
     const guardados = await leerGuardados();
-    if (guardados.eventos.length) return { datos: guardados, ejemplo: false, hoy: hoyReal };
-    const { hoy, ...demo } = incrustados('datos-demo') || {};
-    return { datos: { ...datosVacios(), ...demo }, ejemplo: true, hoy: hoy || hoyReal };
+    return guardados.eventos.length ? { datos: guardados, ejemplo: false, hoy: hoyReal } : datosDeEjemplo();
   },
 
   async guardar(parte, valor) {
     if (estado.ejemplo) throw new Error('la demostración no se guarda');
     await conAlmacen('readwrite', (a) => a.put(JSON.parse(JSON.stringify(valor)), parte));
   },
+
+  vaciar: () => conAlmacen('readwrite', (a) => a.clear()),
 
   async descargar(nombre, contenido, tipo) {
     const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
@@ -120,38 +128,50 @@ export const anfitrionLocal = {
   },
 
   iniciarConexion(contenedor) {
-    const creadaPorOrden = !anfitrionLocal.zonasEditables;
-    contenedor.innerHTML = `<h3>Añadir correos</h3>
-      ${creadaPorOrden ? DESDE_LA_ORDEN : ZONA_DE_CARGA}
+    const conCarga = anfitrionLocal.zonasEditables;
+    pintarConexion(contenedor, { titulo: 'Añadir correos', carga: conCarga ? ZONA_DE_CARGA : DESDE_LA_ORDEN, conCarga, fuentes: 'Solo cuando pulsas, y solo se envía esto', sitio: 'de este navegador' });
+  },
+};
+
+/**
+ * Lo que es igual en el navegador y en el programa: añadir archivos, completar la zona con
+ * fuentes oficiales y borrarlo todo.
+ *
+ * @param {HTMLElement} contenedor
+ * @param {{titulo: string, carga: string, conCarga: boolean, fuentes: string, sitio: string}} textos
+ */
+export function pintarConexion(contenedor, { titulo, carga, conCarga, fuentes, sitio }) {
+  contenedor.innerHTML = `<h3>${titulo}</h3>
+      ${carga}
       <h3>Completar la zona con fuentes oficiales</h3>
-      <p>Solo cuando pulsas, y solo se envía esto: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
+      <p>${fuentes}: al IGN, el nombre de las calles y su municipio; al INE, nada tuyo; al Notariado, los códigos postales y el municipio.</p>
       <div class="acciones"><button id="situar">Situar las calles (IGN)</button><button id="traer-ine">Traer el índice de precios (INE)</button></div>
       <label class="casilla"><input type="checkbox" id="notariado-acepto">Acepto las condiciones del Notariado: uso personal, sin fines comerciales y sin difundir sus datos. Se consulta la capa de su mapa, que no es un servicio pensado para programas y puede cerrarse</label>
       <div class="acciones"><button id="traer-notariado" disabled>Traer los precios escriturados</button></div>
       <p class="mensaje" id="fuentes-mensaje" aria-live="polite"></p>
       <details><summary>Más opciones</summary>
       <label>Contornos de barrio para el mapa (GeoJSON)<input type="file" id="poligonos" accept=".geojson,.json"></label>
-      <div class="acciones"><button id="vaciar">Borrar mis datos de este navegador</button><button id="vaciar-confirmar" class="peligro" hidden>Sí, borrarlos</button></div>
+      <div class="acciones"><button id="vaciar">Borrar mis datos ${sitio}</button><button id="vaciar-confirmar" class="peligro" hidden>Sí, borrarlos</button></div>
       <p class="mensaje" id="vaciar-mensaje" aria-live="polite"></p></details>`;
 
-    if (!creadaPorOrden) prepararCarga();
-    $('situar').onclick = () => conMensaje('situar', situarCalles);
-    $('traer-ine').onclick = () => conMensaje('traer-ine', traerIndice);
-    $('notariado-acepto').onchange = (e) => ($('traer-notariado').disabled = !e.target.checked);
-    $('traer-notariado').onclick = () => conMensaje('traer-notariado', traerNotariado);
-    $('poligonos').onchange = cargarPoligonos;
-    $('vaciar').onclick = () => ($('vaciar-confirmar').hidden = false);
-    $('vaciar-confirmar').onclick = vaciar;
-  },
-};
+  if (conCarga) prepararCarga();
+  $('situar').onclick = () => conMensaje('situar', situarYPintar);
+  $('traer-ine').onclick = () => conMensaje('traer-ine', () => traerIndice(estado.zona));
+  $('notariado-acepto').onchange = (e) => ($('traer-notariado').disabled = !e.target.checked);
+  $('traer-notariado').onclick = () => conMensaje('traer-notariado', traerNotariado);
+  $('poligonos').onchange = cargarPoligonos;
+  $('vaciar').onclick = () => ($('vaciar-confirmar').hidden = false);
+  $('vaciar-confirmar').onclick = vaciar;
+}
 
+export const RECUADRO_DE_CARGA = `<label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple></label>
+      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>`;
 const ZONA_DE_CARGA = `<p>Suelta aquí tus alertas: el <code>.zip</code> de Google Takeout, una copia del buzón (<code>.mbox</code>) o correos sueltos (<code>.eml</code>). También el histórico en <code>.csv</code> o una copia de seguridad. Se leen en tu navegador y no se envían a ningún sitio.</p>
-      <label class="soltar" id="soltar">Elegir o arrastrar archivos<input id="archivos" type="file" multiple></label>
-      <p class="mensaje" id="archivos-mensaje" aria-live="polite"></p>
+      ${RECUADRO_DE_CARGA}
       <details id="como-sacarlos"><summary>Cómo sacar los correos de Gmail</summary>
       <p><strong>Para probar, uno solo.</strong> En un ordenador, abre una alerta de idealista o Fotocasa, pulsa los tres puntos de arriba a la derecha del mensaje y elige «Descargar mensaje». Sale un <code>.eml</code>.</p>
       <p><strong>Todas.</strong> Ponles una etiqueta. En <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer">Google Takeout</a> deja marcado solo Correo y, dentro, solo esa etiqueta. Google te manda un <code>.zip</code>: tráelo sin descomprimir.</p>
-      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está el <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md" target="_blank" rel="noopener noreferrer">recolector</a>.</p></details>`;
+      <p>Con Outlook, Apple Mail o Thunderbird, <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#página-con-una-copia-del-correo" target="_blank" rel="noopener noreferrer">sigue estos pasos</a>. Esta página no entra en tu correo; para que se lea solo está <a href="https://github.com/royo-cloud/radar-vivienda/blob/main/docs/instalacion.md#programa-para-windows-y-mac" target="_blank" rel="noopener noreferrer">el programa</a>.</p></details>`;
 const DESDE_LA_ORDEN = '<p>Esta página la ha creado la línea de comandos con tus correos dentro. Para añadir más, repite <code>importar</code> con la misma carpeta.</p>';
 
 function prepararCarga() {
@@ -168,7 +188,7 @@ function prepararCarga() {
     });
   }
   $('archivos').onchange = (e) => recibir([...e.target.files]).then(() => (e.target.value = ''));
-  $('como-sacarlos').open = estado.ejemplo;
+  if ($('como-sacarlos')) $('como-sacarlos').open = estado.ejemplo;
   $('aviso-ejemplo').querySelector('a[href="#datos"]').onclick = (e) => {
     e.preventDefault();
     irALaCarga();
@@ -183,14 +203,15 @@ function irALaCarga() {
   location.hash = 'datos';
 }
 
-const SIN_ARCHIVO = 'Eso no es un archivo. Un correo no se puede arrastrar desde Gmail: descárgalo antes, como se explica aquí debajo.';
+const SIN_ARCHIVO = 'Eso no es un archivo. Un correo no se puede arrastrar desde Gmail: descárgalo antes, en los tres puntos del mensaje, «Descargar mensaje».';
+const explicar = () => $('como-sacarlos') && ($('como-sacarlos').open = true);
 
 /** Pase lo que pase, la página dice qué ha ocurrido. */
 async function recibir(archivos) {
   const salida = $('archivos-mensaje');
   if (!archivos.length) {
     salida.textContent = SIN_ARCHIVO;
-    $('como-sacarlos').open = true;
+    explicar();
     return;
   }
   try {
@@ -213,7 +234,7 @@ async function sumar(archivos, salida) {
   for (const f of r.fallidos) partes.push(`No se ha leído ${f}.`);
   if (!r.nuevos && estado.ejemplo) {
     partes.push('Sigues viendo la ciudad inventada.');
-    $('como-sacarlos').open = true;
+    explicar();
   }
   if (r.nuevos) {
     const estrena = estado.ejemplo;
@@ -243,31 +264,46 @@ async function conMensaje(boton, tarea) {
   $(boton).disabled = false;
 }
 
-async function situarCalles(avisar) {
-  const { datos, zona } = estado;
+async function situarYPintar(avisar) {
+  const zona = estado.zona.id;
+  try {
+    const r = await situarCalles(estado.zona, avisar);
+    return r.total ? `${r.bien} de ${r.total} situadas.` : 'Todas las calles de la zona están ya consultadas.';
+  } finally {
+    elegirZona(zona);
+  }
+}
+
+/** Pregunta por las calles de una zona que aún no se han consultado. @returns {Promise<{bien: number, total: number}>} */
+export async function situarCalles(zona, avisar) {
+  const { datos } = estado;
   const filas = datos.eventos.filter((f) => zonaDeFila(f, datos.zonas) === zona).map((f) => ({ ...f, zona: zona.nombre, municipio: f.municipio || zona.municipio }));
   const pendientes = callesPorSituar(filas, datos.calles);
-  if (!pendientes.length) return 'Todas las calles de la zona están ya consultadas.';
-  let bien = 0;
+  if (!pendientes.length) return { bien: 0, total: 0 };
+  let [bien, fallos] = [0, 0];
   try {
     for (const [i, calle] of pendientes.entries()) {
       avisar(`Situando ${i + 1} de ${pendientes.length}: ${calle.dir}…`);
-      const fila = await resolverAsincrono(situarCalle(calle), anfitrionLocal.pedirJson);
-      datos.calles.push(fila);
-      if (fila.lat) bien++;
+      try {
+        const fila = await resolverAsincrono(situarCalle(calle), estado.anfitrion.pedirJson);
+        datos.calles.push(fila);
+        if (fila.lat) bien++;
+        fallos = 0;
+      } catch (error) {
+        if (++fallos === FALLOS_SEGUIDOS) throw error;
+      }
     }
   } finally {
     // Lo conseguido se conserva aunque se corte a medias
     await guardar('calles');
-    elegirZona(zona.id);
   }
-  return `${bien} de ${pendientes.length} situadas.`;
+  return { bien, total: pendientes.length };
 }
 
-async function traerIndice() {
-  const { comunidad } = referenciasDe(estado.zona);
+export async function traerIndice(zona) {
+  const { comunidad } = referenciasDe(zona);
   if (!comunidad) return 'Sitúa antes las calles: así se sabe en qué comunidad está la zona.';
-  const ipv = await resolverAsincrono(indiceDePrecios(comunidad.ine), anfitrionLocal.pedirJson);
+  const ipv = await resolverAsincrono(indiceDePrecios(comunidad.ine), estado.anfitrion.pedirJson);
   if (!ipv.length) return `El INE no publica este índice para ${comunidad.nombre}.`;
   estado.datos.indices[comunidad.codigo] = ipv;
   await guardar('indices');
@@ -279,7 +315,7 @@ async function traerNotariado() {
   const { datos, zona, hoy } = estado;
   const cps = codigosPostales(datos.calles.filter((c) => zonaDeFila(c, datos.zonas) === zona));
   if (!cps.length) return 'Sitúa antes las calles: hacen falta los códigos postales de la zona.';
-  const filas = await resolverAsincrono(preciosEscriturados({ zona: zona.nombre, cps, municipio: zona.municipio, hoy }), anfitrionLocal.pedirJson);
+  const filas = await resolverAsincrono(preciosEscriturados({ zona: zona.nombre, cps, municipio: zona.municipio, hoy }), estado.anfitrion.pedirJson);
   if (!filas.length) return `Sin datos para ${cps.join(', ')}: el Notariado no publica zonas con muy pocas ventas.`;
   datos.notariado = datos.notariado.filter((n) => n.zona !== zona.nombre).concat(filas);
   await guardar('notariado');
@@ -302,7 +338,12 @@ async function cargarPoligonos(e) {
 }
 
 async function vaciar() {
-  await conAlmacen('readwrite', (a) => a.clear());
+  try {
+    await estado.anfitrion.vaciar();
+  } catch (error) {
+    $('vaciar-mensaje').textContent = `No se han podido borrar (${error.message}).`;
+    return;
+  }
   emitir('vaciar');
   location.hash = '';
   location.reload();

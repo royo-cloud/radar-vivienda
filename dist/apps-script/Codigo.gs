@@ -1,5 +1,5 @@
 /**
- * Radar de vivienda 1.1.0 · recolector para Google Apps Script
+ * Radar de vivienda 1.2.0 · recolector para Google Apps Script
  * https://github.com/royo-cloud/radar-vivienda · Licencia MIT
  *
  * Lee tus alertas inmobiliarias de Gmail con permiso de solo lectura y las apunta
@@ -902,6 +902,7 @@ const RE_RESUMEN = /Resumen de tu búsqueda\n(.+?) (Venta|Alquiler)\b/;
 const fotocasa = {
   id: 'f',
   nombre: 'Fotocasa',
+  dominio: 'fotocasa.es',
 
   esSuyo: (de) => /@([\w-]+\.)*fotocasa\.es(?![\w.-])/i.test(de),
 
@@ -1019,6 +1020,7 @@ const RE_TITULO_DE_AJENOS = /^(?:recomendaciones|(?:otros |más )?(?:anuncios|pi
 const idealista = {
   id: 'i',
   nombre: 'idealista',
+  dominio: 'idealista.com',
 
   /** El dominio entero: «idealista.com.example.com» no es idealista. */
   esSuyo: (de) => /@([\w-]+\.)*idealista\.com(?![\w.-])/i.test(de),

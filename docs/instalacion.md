@@ -1,16 +1,63 @@
 # Instalación
 
-Hay tres maneras de usar el Radar, además de la demostración. El histórico se exporta en CSV y se puede cargar en la página y en la línea de comandos.
+Hay cuatro maneras de usar el Radar, además de la demostración. Lo más fácil es el programa. El histórico se exporta en CSV y se puede pasar de unas a otras.
 
 | | Se actualiza solo | Vale para | Hace falta |
 | --- | --- | --- | --- |
-| [Recolector para Gmail](#recolector-para-gmail) | Sí, cada hora | Gmail | Una cuenta de Google |
+| [Programa para Windows y Mac](#programa-para-windows-y-mac) | Sí, cada media hora | Gmail, iCloud, Yahoo y cualquier correo con IMAP | Windows 10 o macOS 13, o posteriores |
+| [Recolector para Gmail](#recolector-para-gmail) | Sí, cada hora, con el ordenador apagado | Gmail | Una cuenta de Google |
 | [Página con una copia del correo](#página-con-una-copia-del-correo) | No | Cualquier correo | Un navegador |
 | [Línea de comandos](#línea-de-comandos) | Si lo programas | Cualquier correo con IMAP | Node 22 y Git |
 
 Antes de nada, crea tus alertas en idealista y en Fotocasa con **filtros amplios**. El Radar aprende de lo que llega: si la alerta solo deja pasar pisos de tres habitaciones por menos de 200.000 €, no sabrá si 200.000 € es caro. Para valorar hacen falta 15 viviendas comparables, y a partir de unas 60 [acierta más](metodologia.md#7-cuánto-acierta).
 
 Para ver cómo es sin instalar nada, abre la [demostración](https://royo-cloud.github.io/radar-vivienda/). Enseña Puerto Quimera, una ciudad inventada.
+
+## Programa para Windows y Mac
+
+Entra en tu correo, lee tus alertas desde la primera y guarda el histórico en tu ordenador. Después mira cada media hora y te avisa cuando sale o baja un piso a buen precio.
+
+1. Descárgalo para [Windows](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Windows.exe) o para [Mac](https://github.com/royo-cloud/radar-vivienda/releases/latest/download/Radar-de-vivienda-Mac.dmg), con procesador Apple o Intel.
+2. Ábrelo. La primera vez, el sistema [te va a avisar](#por-qué-avisa-el-sistema).
+3. Pulsa **Conecta tu correo** y escribe tu dirección. Te dirá cómo conseguir una [contraseña de aplicación](#la-contraseña-de-aplicación).
+4. Pulsa **Conectar**. Los correos más recientes se leen primero, así que enseguida hay algo que mirar. Si son miles, el resto tarda unos minutos.
+
+Al cerrar la ventana sigue junto al reloj, leyendo. En Windows 11 el icono puede estar detrás de la flecha **^**. Con el botón derecho se ven los pisos que conviene mirar, y **Salir** lo cierra del todo. Si el ordenador ha estado apagado, al abrirlo lee lo que se perdió.
+
+### Por qué avisa el sistema
+
+Los instaladores no llevan la firma de Microsoft ni la de Apple, que son de pago. Se pueden abrir igual:
+
+- **Windows** dice que protegió tu PC. Pulsa **Más información** y **Ejecutar de todas formas**. Si tienes activado el Control inteligente de aplicaciones de Windows 11, lo bloquea sin darte esa opción: usa entonces el [recolector](#recolector-para-gmail).
+- **macOS** dice que no puede comprobarlo. Arrástralo a Aplicaciones, intenta abrirlo una vez y ve a **Ajustes del Sistema → Privacidad y seguridad**. Abajo está **Abrir igualmente**.
+
+No hace falta fiarse a ciegas. Los hace GitHub a partir de este código, a la vista de cualquiera, y deja constancia: `gh attestation verify Radar-de-vivienda-Windows.exe --repo royo-cloud/radar-vivienda` comprueba que el tuyo es ese.
+
+### La contraseña de aplicación
+
+Es una contraseña hecha solo para el Radar. Se puede retirar cuando quieras sin tocar la tuya.
+
+| Correo | Dónde se crea |
+| --- | --- |
+| Gmail | En [Contraseñas de aplicaciones](https://myaccount.google.com/apppasswords). Antes hay que activar la [verificación en dos pasos](https://myaccount.google.com/security) |
+| iCloud | En [tu cuenta de Apple](https://account.apple.com), Inicio de sesión y seguridad, Contraseñas para apps |
+| Yahoo | En la [seguridad de la cuenta](https://login.yahoo.com/account/security), Generar contraseña de aplicación |
+| Otros con IMAP | Donde diga tu proveedor. Muchos admiten la de siempre |
+
+Google no las ofrece en las cuentas de empresa o de estudios que no lo permiten, en las que tienen la Protección Avanzada ni en las que solo usan llaves de seguridad. Si cambias la contraseña de tu cuenta, retira las de aplicación y hay que crear otra. Outlook.com y Hotmail ya no admiten ninguna.
+
+### Dónde están los datos
+
+En una carpeta de tu usuario, que se abre desde la pestaña **Datos**:
+
+- Windows: `%APPDATA%\Radar de vivienda\datos`
+- Mac: `~/Library/Application Support/Radar de vivienda/datos`
+
+El histórico es `historico.csv`, y en `copias` está como estaba cada uno de los últimos diez días que cambió. Desinstalar el programa no los borra: para eso está **Datos → Más opciones → Borrar mis datos**.
+
+### Actualizar
+
+El programa mira al abrirse, y una vez al día, si hay una versión nueva, y te lo dice. Descárgala e instálala encima: los datos se quedan. En macOS, las contraseñas guardadas dependen de la firma, así que puede pedirte permiso para usar el Llavero.
 
 ## Recolector para Gmail
 
@@ -124,6 +171,10 @@ La segunda vez solo baja lo nuevo. Para que se haga solo, pon las dos últimas �
 **No hay viviendas para valorar.** Hacen falta 15 comparables en la zona. Junta alertas vecinas con el mismo nombre o amplía sus filtros.
 
 **Una calle no sale en el mapa.** O el anuncio no la dice, o CartoCiudad no la reconoce. En la pestaña «Calles» de la hoja, o en `calles.csv`, aparece como «no encontrada»; puedes escribir ahí su latitud y su longitud.
+
+**El programa no entra en el correo.** Con Gmail, casi siempre es que se ha escrito la contraseña de la cuenta en lugar de la de aplicación. Con otro proveedor, mira el servidor en **Servidor**: si el correo de tu dominio lo lleva Google, es `imap.gmail.com`. Algunas redes de empresa cortan el puerto 993.
+
+**El programa no arranca o hace cosas raras.** Ábrelo desde la terminal con `--diagnostico=carpeta`: se examina, sin tocar tus datos, y deja ahí un informe sin nada personal para pegar en una [incidencia](https://github.com/royo-cloud/radar-vivienda/issues/new).
 
 **Se lee mal un correo.** Los portales cambian sus plantillas. Prepara una copia sin datos personales con `npx github:royo-cloud/radar-vivienda anonimizar correo.eml`, repásala y [abre una incidencia](https://github.com/royo-cloud/radar-vivienda/issues/new?template=correo-mal-leido.yml).
 

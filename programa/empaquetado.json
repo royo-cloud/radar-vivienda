@@ -1,0 +1,48 @@
+{
+  "appId": "io.github.royo-cloud.radar-vivienda",
+  "productName": "Radar de vivienda",
+  "copyright": "Licencia MIT",
+  "directories": { "output": "salida", "buildResources": "recursos" },
+  "files": ["contenido/**/*", "package.json"],
+  "asar": true,
+  "npmRebuild": false,
+  "publish": null,
+  "electronLanguages": ["es", "es-ES", "en", "en-US"],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableCookieEncryption": true,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true,
+    "grantFileProtocolExtraPrivileges": false
+  },
+  "win": {
+    "target": [{ "target": "nsis", "arch": ["x64"] }],
+    "icon": "recursos/icono.png",
+    "artifactName": "Radar-de-vivienda-Windows.${ext}"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "createDesktopShortcut": true,
+    "deleteAppDataOnUninstall": false,
+    "differentialPackage": false,
+    "packElevateHelper": false,
+    "installerLanguages": ["es_ES"],
+    "language": "3082",
+    "uninstallDisplayName": "Radar de vivienda",
+    "include": "recursos/desinstalar.nsh"
+  },
+  "mac": {
+    "target": [{ "target": "dmg", "arch": ["universal"] }],
+    "icon": "recursos/icono-mac.png",
+    "category": "public.app-category.finance",
+    "artifactName": "Radar-de-vivienda-Mac.${ext}",
+    "identity": "-",
+    "hardenedRuntime": false,
+    "gatekeeperAssess": false,
+    "notarize": false
+  },
+  "dmg": { "title": "Radar de vivienda" }
+}

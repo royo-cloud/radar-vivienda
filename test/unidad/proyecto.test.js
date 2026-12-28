@@ -9,7 +9,7 @@ import { PORTALES } from '../../src/portales/index.js';
 const archivos = () =>
   execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: RAIZ, encoding: 'utf8' })
     .split('\n')
-    .filter((f) => f && existsSync(join(RAIZ, f)) && !/\.(png|woff2|gif|ico)$/.test(f) && f !== 'package-lock.json');
+    .filter((f) => f && existsSync(join(RAIZ, f)) && !/\.(png|woff2|gif|ico)$|(^|\/)package-lock\.json$/.test(f));
 
 test('dist/ está al día con src/', () => {
   for (const [ruta, contenido] of Object.entries(construir())) {
@@ -44,7 +44,8 @@ test('el repositorio no contiene datos de nadie', () => {
 
 test('la versión es la misma en todas partes', () => {
   const { version } = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
-  for (const f of ['CHANGELOG.md', 'CITATION.cff', 'dist/apps-script/Codigo.gs']) assert.ok(readFileSync(join(RAIZ, f), 'utf8').includes(version), f);
+  for (const f of ['programa/package.json', 'programa/package-lock.json']) assert.equal(JSON.parse(readFileSync(join(RAIZ, f), 'utf8')).version, version, f);
+  for (const f of ['CHANGELOG.md', 'CITATION.cff', 'README.md', 'dist/apps-script/Codigo.gs']) assert.ok(readFileSync(join(RAIZ, f), 'utf8').includes(version), f);
 });
 
 test('los enlaces internos de la documentación llevan a algún sitio', () => {
