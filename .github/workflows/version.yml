@@ -50,8 +50,7 @@ jobs:
 
   instaladores:
     needs: [publicar, programa]
-    # También si a alguna máquina le ha ido mal, o GitHub no la tenía libre: se adjunta lo que
-    # haya, que puede estar todo, porque el de macOS se hace en dos
+    # También si una máquina ha fallado, o GitHub no la tenía libre: se adjunta el otro
     if: ${{ always() && needs.publicar.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -62,12 +61,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: instalador-*
-          path: hechos
-      - name: Uno por sistema
-        run: |
-          mkdir instaladores
-          for de in "Mac con Intel" Mac Windows; do cp "hechos/instalador-$de"/* instaladores/ || true; done
-          ls -l instaladores
+          path: instaladores
+          merge-multiple: true
       - name: Certificar de dónde salen
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

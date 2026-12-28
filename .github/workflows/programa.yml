@@ -1,9 +1,7 @@
 name: Programa
 
 # Hace los instaladores de Windows y macOS, cada uno en su sistema, los instala y le pide al
-# programa que se examine. El de macOS vale para los dos tipos de Mac y se hace y se prueba en
-# ambos: así, si GitHub no tiene libre una máquina de un tipo, sirve el de la otra. Al publicar
-# una versión, version.yml los recoge de aquí.
+# programa que se examine. Al publicar una versión, version.yml los recoge de aquí.
 on:
   push:
     branches: [main]
@@ -30,20 +28,25 @@ jobs:
       matrix:
         include:
           - { nombre: Windows, sistema: windows-latest, instalador: Radar-de-vivienda-Windows.exe }
-          - { nombre: Mac, sistema: macos-latest, instalador: Radar-de-vivienda-Mac.dmg }
-          - { nombre: Mac con Intel, sistema: macos-15-intel, instalador: Radar-de-vivienda-Mac.dmg }
+          # Vale para los dos tipos de Mac
+          - { nombre: Mac, sistema: macos-15-intel, instalador: Radar-de-vivienda-Mac.dmg }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &codigo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - run: npm ci --ignore-scripts
+      - &paquetes
+        run: npm ci --ignore-scripts
+      - &electron
+        run: npm ci --ignore-scripts
         working-directory: programa
-      - name: Abrirlo y conectarlo a un buzón de mentira
+      - &probar
+        name: Abrirlo y conectarlo a un buzón de mentira
         timeout-minutes: 10
         run: npm run test:programa
       - name: Hacer el instalador
@@ -59,17 +62,18 @@ jobs:
         timeout-minutes: 8
         shell: pwsh
         run: |
-          Start-Process -Wait -FilePath "programa/salida/${{ matrix.instalador }}" -ArgumentList '/S'
+          Start-Process -Wait -FilePath programa/salida/Radar-de-vivienda-Windows.exe -ArgumentList '/S'
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Radar de vivienda.exe' | Select-Object -First 1
           Write-Output $exe.FullName
           $p = Start-Process -Wait -PassThru -FilePath $exe.FullName -ArgumentList "--diagnostico=$PWD\informe"
           Get-Content -Encoding utf8 informe/diagnostico.json
           exit $p.ExitCode
-      - name: Instalarlo y que se examine
+      - &examinar-mac
+        name: Instalarlo y que se examine
         if: runner.os == 'macOS'
         timeout-minutes: 8
         run: |
-          hdiutil attach -nobrowse -mountpoint /tmp/radar "programa/salida/${{ matrix.instalador }}"
+          hdiutil attach -nobrowse -mountpoint /tmp/radar programa/salida/Radar-de-vivienda-Mac.dmg
           cp -R "/tmp/radar/Radar de vivienda.app" /Applications/
           hdiutil detach /tmp/radar
           app="/Applications/Radar de vivienda.app"
@@ -93,3 +97,23 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
+
+  # El mismo instalador, en el otro tipo de Mac. GitHub no siempre tiene uno libre: se prueba
+  # con cada propuesta de cambio, y al publicar no se le espera
+  apple:
+    name: El de Mac, con procesador Apple
+    if: github.event_name != 'push'
+    needs: hacer
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - *codigo
+      - *node
+      - *paquetes
+      - *electron
+      - *probar
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador-Mac
+          path: programa/salida
+      - *examinar-mac
