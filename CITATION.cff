@@ -10,8 +10,8 @@ authors:
   - name: royo-cloud
 repository-code: https://github.com/royo-cloud/radar-vivienda
 license: MIT
-version: 1.1.0
-date-released: 2026-12-27
+version: 1.2.0
+date-released: 2026-12-28
 keywords:
   - vivienda
   - tasación

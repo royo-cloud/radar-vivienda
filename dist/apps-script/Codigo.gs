@@ -1,5 +1,5 @@
 /**
- * Radar de vivienda 1.1.0 · recolector para Google Apps Script
+ * Radar de vivienda 1.2.0 · recolector para Google Apps Script
  * https://github.com/royo-cloud/radar-vivienda · Licencia MIT
  *
  * Lee tus alertas inmobiliarias de Gmail con permiso de solo lectura y las apunta

@@ -27,9 +27,12 @@
     "perMachine": false,
     "createDesktopShortcut": true,
     "deleteAppDataOnUninstall": false,
+    "differentialPackage": false,
+    "packElevateHelper": false,
     "installerLanguages": ["es_ES"],
     "language": "3082",
-    "uninstallDisplayName": "Radar de vivienda"
+    "uninstallDisplayName": "Radar de vivienda",
+    "include": "recursos/desinstalar.nsh"
   },
   "mac": {
     "target": [{ "target": "dmg", "arch": ["universal"] }],

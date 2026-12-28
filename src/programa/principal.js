@@ -25,7 +25,7 @@ const CADA = 30 * 60 * 1000;
 /** Al despertar el equipo, la red tarda un poco en volver. */
 const TRAS_DESPERTAR = 20 * 1000;
 const PARTES = ['zonas', 'calles', 'notariado', 'indices', 'notas', 'referencias', 'poligonos', 'fincas'];
-const AJUSTES = { avisar: true, fuentes: true, novedades: true, despedida: false, ventana: null };
+const AJUSTES = { avisar: true, arranque: false, fuentes: true, novedades: true, despedida: false, ventana: null };
 const OCULTA = '--oculta';
 
 /** El diagnóstico escribe y borra: trabaja en una carpeta suya, nunca en la del histórico. */
@@ -87,7 +87,7 @@ const ORDENES = {
     const suya = await cuenta.datos();
     return {
       partes, historico: await carpeta.leer('historico.csv'), cuenta: suya, completo: historicoCompleto(await marcasDe(suya)),
-      ajustes: { ...ajustes, arranque: seAbreSolo() }, version: app.getVersion(),
+      ajustes, version: app.getVersion(),
     };
   },
 
@@ -127,7 +127,7 @@ const ORDENES = {
     return { total: lectura.total };
   },
   siguienteTanda: () => lectura.siguiente(),
-  apuntarTanda: () => guardarMarcas(lectura.apuntar()),
+  apuntarLeido: () => guardarMarcas(lectura.apuntar()),
   async terminarLectura() {
     if (!lectura) return { completo: false };
     const { marcas } = lectura;
@@ -139,11 +139,14 @@ const ORDENES = {
   avisar: (avisos) => ajustes.avisar && bandeja.avisar(avisos),
   bandeja: (contenido) => bandeja.poner(contenido),
 
-  async ajustar({ arranque, ...cambios }) {
-    if (arranque !== undefined) abrirseSolo(Boolean(arranque));
+  async ajustar(cambios) {
+    if ('arranque' in cambios) {
+      abrirseSolo(Boolean(cambios.arranque));
+      ajustes.arranque = seAbreSolo(); // el sistema puede no dejar
+    }
     for (const c of ['avisar', 'fuentes', 'novedades']) if (c in cambios) ajustes[c] = Boolean(cambios[c]);
     await carpeta.escribirJson('ajustes.json', ajustes);
-    return { ...ajustes, arranque: seAbreSolo() };
+    return ajustes;
   },
 
   abrirCarpeta: async () => {
@@ -220,6 +223,7 @@ async function empezar() {
   apagarCorrector();
   ajustes = { ...AJUSTES, ...(await carpeta.leerJson('ajustes.json', {})) };
   conectada = Boolean(await cuenta.datos());
+  if (ajustes.arranque && !seAbreSolo()) abrirseSolo(true); // instalar una versión nueva lo quita
   ponerMenu(app.getName());
   bandeja = new Bandeja(RAIZ, { mostrar, mandar, leer: () => mandar({ tipo: 'leer', aMano: true }), salir: () => app.quit() });
   ventana = await crearVentana(RAIZ, ajustes);
@@ -228,7 +232,7 @@ async function empezar() {
   ventana.on('show', () => bandeja.visto());
 
   if (DIAGNOSTICO) {
-    await diagnosticar({ ventana, carpeta, cuenta, bandeja, destino: DIAGNOSTICO });
+    await diagnosticar({ ventana, carpeta, cuenta, bandeja, arranque: { poner: abrirseSolo, puesto: seAbreSolo }, destino: DIAGNOSTICO });
     return;
   }
   const escondida = conectada && sinVentana();

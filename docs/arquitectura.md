@@ -27,7 +27,9 @@ El cálculo es uno solo y corre igual en el navegador y en Node. En Google Apps 
 | `src/datos` | ITP, valores de partida, efectos y frecuencias que ya se conocen, y los barrios de Madrid | – |
 | `src/web` | La aplicación | Saber dónde se guarda: se lo dice el anfitrión |
 | `src/apps-script` | El recolector | Escribir fuera de su hoja |
+| `src/programa` | El programa de escritorio: entrar en el correo, guardar en el disco, el icono y los avisos | Cambiar nada en el buzón, ni calcular: lo hace la página |
 | `src/cli` | La línea de comandos | – |
+| `programa` | Con qué se hacen los instaladores | Llevar código del Radar: lo copia de `src` y `dist` |
 | `herramientas` | Construir `dist/`, las imágenes, y rehacer los datos abiertos y su validación | Hacer falta para usar el Radar |
 
 Las formas de los datos están en [`src/nucleo/tipos.js`](../src/nucleo/tipos.js).
@@ -36,7 +38,9 @@ Las formas de los datos están en [`src/nucleo/tipos.js`](../src/nucleo/tipos.js
 
 **El aviso es la verdad.** Solo se guarda lo que dijo cada correo. Viviendas, días en venta y valores se recalculan siempre, así que cambiar una fórmula no pide migrar nada.
 
-**Sin dependencias en ejecución.** El programa lee tu correo. Cuanto menos código ajeno, menos hay que confiar y menos se rompe solo. Las de desarrollo son para probar y revisar.
+**Sin paquetes de terceros.** Esto lee tu correo. Cuanto menos código ajeno, menos hay que confiar y menos se rompe solo. Los de desarrollo son para probar, revisar y empaquetar. El programa de escritorio lleva una pieza de fuera, Electron, que hace de navegador; hasta el cliente de correo (`src/programa/imap.js`) está escrito aquí, para que se pueda leer entero lo que se hace con la contraseña.
+
+**El programa enseña la misma página.** `src/programa` hace lo que un navegador no puede: entrar en el correo, escribir en el disco, quedarse junto al reloj. No interpreta los correos ni calcula: se los pasa a `dist/radar.html`, que es la de siempre y que pide las cosas por un puente de dos funciones. Así hay una sola aplicación que mantener y probar.
 
 **Las fuentes son generadores.** Apps Script hace las peticiones de forma síncrona, y el navegador y Node, no. Cada fuente cede una dirección y recibe su JSON; dos funciones de veinte líneas en `src/fuentes/consultas.js` la conducen de una manera u otra. De paso, se prueban sin red.
 
@@ -59,7 +63,7 @@ export function* indiceDePrecios(comunidad) {
 
 ## Llevarlo a otro sitio
 
-La aplicación recibe un **anfitrión**, un objeto que guarda, descarga y da los datos. Hay dos: el del navegador (`src/web/anfitriones/local.js`) y el de Google (`google.js`). Para meterla en otra parte, como una extensión o una aplicación de escritorio, se escribe otro:
+La aplicación recibe un **anfitrión**, un objeto que guarda, descarga y da los datos. Hay tres, en `src/web/anfitriones`: el del navegador (`local.js`), el de Google (`google.js`) y el del programa de escritorio (`programa.js`). Para meterla en otra parte, como una extensión, se escribe otro:
 
 ```js
 import { arrancar } from './src/web/principal.js';
@@ -81,6 +85,9 @@ arrancar({
 
   /** Entrega un archivo al usuario. */
   descargar: async (nombre, contenido, tipo) => {},
+
+  /** Borra todo lo guardado. */
+  vaciar: async () => {},
 
   /** Pide un JSON a una fuente oficial. */
   pedirJson: async (url) => (await fetch(url)).json(),
@@ -114,6 +121,9 @@ pronosticar(viviendas[0], prevision);
 | El recolector ya construido, dentro de un Google simulado | `test/unidad/apps-script.test.js` |
 | Los cálculos, contra otra implementación en Python | `test/referencia` |
 | La aplicación en Chromium: cargar, situar, recargar, exportar, restaurar, teclado, móvil | `test/navegador` |
+| El lector de correo, contra un servidor de mentira que apunta cada orden | `test/unidad/programa.test.js` |
+| El programa de escritorio abierto de verdad, en Windows, macOS y Linux: conectar, leer, cerrar, volver, avisar | `test/programa` |
+| Cada instalador, instalado en su sistema | `.github/workflows/programa.yml` |
 | Que `dist/` esté al día y que no haya datos reales en el repositorio | `test/unidad/proyecto.test.js` |
 
 La ciudad inventada (`demo/generar.js`) se genera con efectos y frecuencias conocidos, así que también sirve de examen: los modelos tienen que recuperarlos.

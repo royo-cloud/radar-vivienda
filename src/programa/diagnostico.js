@@ -14,7 +14,7 @@ import { PAGINA } from './ventana.js';
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function diagnosticar({ ventana, carpeta, cuenta, bandeja, destino }) {
+export async function diagnosticar({ ventana, carpeta, cuenta, bandeja, arranque, destino }) {
   const informe = { version: app.getVersion(), sistema: `${process.platform} ${process.arch} ${process.getSystemVersion()}`, electron: process.versions.electron, empaquetado: app.isPackaged, pruebas: {} };
   const probar = async (nombre, hacer) => {
     try {
@@ -73,7 +73,11 @@ export async function diagnosticar({ ventana, carpeta, cuenta, bandeja, destino 
     exigir(n > 0, 'ninguno');
     return n;
   });
-  // Que se vean depende de los permisos de cada equipo: se apunta, pero no cuenta como fallo
+  // Lo que sigue depende de los permisos de cada equipo: se apunta, pero no cuenta como fallo
+  arranque.poner(true);
+  await esperar(500);
+  informe.arranque = arranque.puesto() ? 'se puede abrir con el equipo' : 'este sistema no lo permite';
+  arranque.poner(false);
   informe.avisos = await new Promise((acabar) => {
     if (!Notification.isSupported()) return acabar('este sistema no los admite');
     const aviso = new Notification({ title: app.getName(), body: 'Prueba' });

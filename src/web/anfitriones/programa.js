@@ -19,12 +19,14 @@ import { RECUADRO_DE_CARGA, anfitrionLocal, datosDeEjemplo, pintarConexion, situ
  */
 
 const AVISOS_A_LA_VEZ = 3;
-/** Cuántas tandas se leen entre un repintado y el siguiente: calcular lleva su tiempo. */
-const TANDAS_POR_REPINTADO = 5;
+/** En la primera lectura, cuántas tandas se juntan para guardar y repintar: hacerlo lleva su tiempo. */
+const TANDAS_JUNTAS = 5;
 /** Si se corta la primera lectura, que es larga, se vuelve a intentar sin esperar a la siguiente. */
 const REINTENTOS = [30, 60, 180];
 /** Una lectura suelta que falla no es noticia: el portátil puede haber despertado sin red. */
-const FALLOS_SEGUIDOS = 3;
+const FALLOS_SEGUIDOS = 6;
+/** El INE lo publica cada trimestre. */
+const DIAS_DEL_INDICE = 30;
 
 const suyo = { cuenta: null, completo: false, ajustes: {}, version: '' };
 const ultima = { cuando: null, fallos: 0, intentos: 0 };
@@ -98,7 +100,7 @@ async function alAbrir() {
 /** Lo que manda el otro lado: el reloj, el icono y los avisos. */
 function obedecer({ tipo, clave, zona, vista, aMano }) {
   if (tipo === 'leer') {
-    if (suyo.cuenta) leer({ aMano });
+    if (suyo.cuenta) leer({ aMano, contestar: aMano });
     else if (aMano) location.hash = 'datos';
   } else if (tipo === 'ir') location.hash = vista;
   else if (tipo === 'abrir') {
@@ -235,8 +237,13 @@ function pintarAviso(texto, boton) {
 
 const enElMensaje = (texto) => $('correo-mensaje') && ($('correo-mensaje').textContent = texto);
 
-/** Una lectura a la vez: el reloj, el icono y el botón pueden coincidir. */
-async function leer({ aMano = false } = {}) {
+/**
+ * Una lectura a la vez: el reloj, el icono y el botón pueden coincidir.
+ *
+ * @param {{aMano?: boolean, contestar?: boolean}} [como] `aMano`: la ha pedido alguien, así que
+ *   se le cuenta cualquier fallo. `contestar`: desde el icono, sin la ventana delante
+ */
+async function leer({ aMano = false, contestar = false } = {}) {
   if (leyendo || !suyo.cuenta) return;
   leyendo = true;
   if ($('correo-leer')) $('correo-leer').disabled = true;
@@ -249,7 +256,7 @@ async function leer({ aMano = false } = {}) {
     pintarCorreo();
     enElMensaje(r.nuevos ? `${cuantos(r.nuevos, 'aviso nuevo', 'avisos nuevos')}.` : estado.ejemplo ? SIN_ALERTAS : 'Al día. No hay avisos nuevos.');
     if (r.nuevos && r.primera && estado.vista === 'datos') location.hash = 'anticipar';
-    await avisar(r.cambios, aMano);
+    await avisar(r.cambios, contestar && !r.primera);
   } catch (error) {
     siguiente = await contarFallo(error, aMano);
   }
@@ -289,15 +296,22 @@ function ponerAlDiaLaFecha() {
 }
 
 /** Repintar borraría lo que se está escribiendo: se espera a que se salga del campo. */
+let repintadoPendiente = false;
 function repintar() {
   const campo = document.activeElement;
-  if (campo && campo.matches('main :is(input:not([type=checkbox]), textarea, select)')) campo.addEventListener('blur', () => setTimeout(repintar, 400), { once: true });
-  else if (estado.zona) recalcular();
+  if (campo && campo.matches('main :is(input:not([type=checkbox]), textarea, select)')) {
+    if (repintadoPendiente) return;
+    repintadoPendiente = true;
+    campo.addEventListener('blur', () => setTimeout(() => {
+      repintadoPendiente = false;
+      repintar();
+    }, 400), { once: true });
+  } else if (estado.zona) recalcular();
 }
 
 /**
- * Lee lo que falte, por tandas. Cada una se guarda antes de darla por leída: si se corta, no
- * se pierde nada y la próxima vez se sigue ahí.
+ * Lee lo que falte, por tandas. Se guarda antes de darlo por leído: si se corta, no se pierde
+ * nada y la próxima vez se sigue ahí.
  */
 async function leerTodo() {
   const primera = !suyo.completo;
@@ -306,9 +320,14 @@ async function leerTodo() {
   /** Cómo estaba cada zona antes de que esta lectura la tocara. */
   const antes = new Map();
   let datos = estado.ejemplo ? datosVacios() : estado.datos;
-  let [nuevos, sinZona, tandas] = [0, [], 0];
+  let [nuevos, sinGuardar, sinZona] = [0, 0, []];
+  const guardarLeido = async () => {
+    if (sinGuardar) for (const parte of ['zonas', 'eventos']) await anfitrionPrograma.guardar(parte, datos[parte]);
+    sinGuardar = 0;
+    await llamar('apuntarLeido');
+  };
   try {
-    for (;;) {
+    for (let n = 1; ; n++) {
       const tanda = await llamar('siguienteTanda');
       if (!tanda) break;
       const r = filasDeMensajes(tanda.mensajes, datos.zonas, sinZona);
@@ -318,14 +337,14 @@ async function leerTodo() {
         if (!primera) for (const z of new Set(r.filas.map((f) => zonaDeFila(f, datos.zonas)))) if (z && !antes.has(z.id)) antes.set(z.id, retrato(analisisDe(z).viviendas));
         const suyos = unirFilas(datos.eventos, r.filas);
         nuevos += suyos;
-        if (suyos) for (const parte of ['zonas', 'eventos']) await anfitrionPrograma.guardar(parte, datos[parte]);
+        sinGuardar += suyos;
       }
-      await llamar('apuntarTanda');
-      if (primera) {
-        pintarAviso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
-        if (nuevos && tandas++ % TANDAS_POR_REPINTADO === 0) enseñar(datos);
-      }
+      if (primera) pintarAviso(`Leyendo tus alertas: ${num(tanda.hechos)} de ${num(tanda.total)} correos. Puedes seguir usando el Radar.`);
+      if (primera && n % TANDAS_JUNTAS !== 1) continue; // la primera se enseña enseguida
+      if (primera && sinGuardar) enseñar(datos);
+      await guardarLeido();
     }
+    await guardarLeido();
   } finally {
     // Se cierra la conexión también si algo ha fallado
     ({ completo: suyo.completo } = await llamar('terminarLectura').catch(() => suyo));
@@ -374,7 +393,10 @@ async function completarConFuentes() {
       const { bien } = await situarCalles(zona, (t) => pintarAviso(`${t.replace(/…$/, '')}. Solo se pregunta una vez por cada calle.`));
       situadas += bien;
       const { comunidad } = referenciasDe(zona);
-      if (comunidad && !datos.indices[comunidad.codigo]) await traerIndice(zona);
+      if (comunidad && tocaPedirIndice(comunidad.codigo)) {
+        await traerIndice(zona);
+        apuntarIndice(comunidad.codigo);
+      }
       if (bien && zona === estado.zona) repintar();
     }
     enElMensaje(situadas ? `${cuantos(situadas, 'calle situada', 'calles situadas')} en el mapa.` : $('correo-mensaje') ? $('correo-mensaje').textContent : '');
@@ -385,10 +407,22 @@ async function completarConFuentes() {
   pintarAviso('');
 }
 
+/** Cuándo se pidió el índice de cada comunidad. Si se pierde, se vuelve a pedir y ya está. */
+const PEDIDOS = 'radar-vivienda:indices';
+function indicesPedidos() {
+  try {
+    return JSON.parse(localStorage.getItem(PEDIDOS)) || {};
+  } catch (error) {
+    return {};
+  }
+}
+const tocaPedirIndice = (codigo) => Date.now() - (indicesPedidos()[codigo] || 0) > DIAS_DEL_INDICE * 864e5;
+const apuntarIndice = (codigo) => localStorage.setItem(PEDIDOS, JSON.stringify({ ...indicesPedidos(), [codigo]: Date.now() }));
+
 /* ---------- Avisos e icono ---------- */
 
 /** Los que salen o bajan a buen precio y son como el que se busca, y todo lo que les pase a los que interesan. */
-async function avisar(cambios, aMano) {
+async function avisar(cambios, contestar) {
   const { ahora } = busqueda();
   const vistos = new Set();
   const lista = [];
@@ -402,7 +436,7 @@ async function avisar(cambios, aMano) {
   lista.sort((a, b) => Number(b.interesa) - Number(a.interesa) || b.v.fin.localeCompare(a.v.fin));
   const avisos = lista.map((c) => ({ texto: textoDeCambio(c), orden: { tipo: 'abrir', clave: c.v.clave, zona: c.zona } }));
   if (avisos.length > AVISOS_A_LA_VEZ) avisos.splice(AVISOS_A_LA_VEZ - 1, Infinity, { texto: `Y ${num(avisos.length - AVISOS_A_LA_VEZ + 1)} más. Están en el Radar.`, orden: { tipo: 'ir', vista: 'anticipar' } });
-  if (!avisos.length && aMano) avisos.push({ texto: 'Al día. No hay nada nuevo a buen precio.', orden: { tipo: 'ir', vista: 'anticipar' } });
+  if (!avisos.length && contestar) avisos.push({ texto: 'Al día. No hay nada nuevo a buen precio.', orden: { tipo: 'ir', vista: 'anticipar' } });
   if (avisos.length) await llamar('avisar', avisos);
 }
 

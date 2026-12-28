@@ -120,9 +120,18 @@ test('conecta el correo, lo lee entero y lo guarda', opciones, async () => {
   await p.click('#correo-conectar');
   await p.waitForFunction(() => /no acepta/.test(document.getElementById('correo-mensaje').textContent));
 
+  // Se corta a la mitad: lo leído se queda, lo dice y al volver a leer sigue donde estaba
+  buzon.cortarTras = 250;
   await p.fill('#correo-clave', YO.clave);
   await p.keyboard.press('Enter');
+  await p.waitForFunction(() => /Se ha cortado la conexión/.test((document.getElementById('aviso-programa') || {}).textContent), null, { timeout: 60000 });
+  assert.equal(await p.isVisible('#aviso-ejemplo'), false, 'lo leído ya se ve');
+  const antes = buzon.ordenes.length;
+  buzon.cortarTras = Infinity;
+  await p.click('#correo-leer');
   await p.waitForFunction(() => location.hash === '#anticipar', null, { timeout: 60000 });
+  const pedidos = buzon.ordenes.slice(antes).filter((o) => o.startsWith('UID FETCH')).length;
+  assert.ok(pedidos < correos.length / 20 && pedidos > 10, `no vuelve a pedirlo todo: ${pedidos} tandas`);
   assert.equal(await p.isVisible('#aviso-ejemplo'), false);
   assert.match(await p.innerText('#resumen'), /^2\d\d viviendas detrás de 300 anuncios/);
   assert.deepEqual(await avisos(), [], 'la primera vez no se avisa de meses de golpe');

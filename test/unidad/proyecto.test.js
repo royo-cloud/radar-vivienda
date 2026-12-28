@@ -44,7 +44,8 @@ test('el repositorio no contiene datos de nadie', () => {
 
 test('la versión es la misma en todas partes', () => {
   const { version } = JSON.parse(readFileSync(join(RAIZ, 'package.json'), 'utf8'));
-  for (const f of ['CHANGELOG.md', 'CITATION.cff', 'dist/apps-script/Codigo.gs']) assert.ok(readFileSync(join(RAIZ, f), 'utf8').includes(version), f);
+  for (const f of ['programa/package.json', 'programa/package-lock.json']) assert.equal(JSON.parse(readFileSync(join(RAIZ, f), 'utf8')).version, version, f);
+  for (const f of ['CHANGELOG.md', 'CITATION.cff', 'README.md', 'dist/apps-script/Codigo.gs']) assert.ok(readFileSync(join(RAIZ, f), 'utf8').includes(version), f);
 });
 
 test('los enlaces internos de la documentación llevan a algún sitio', () => {

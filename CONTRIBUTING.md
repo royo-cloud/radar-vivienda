@@ -24,17 +24,21 @@ npm run comprobar     # todo lo que pasa la integración continua
 | `npm run construir` | Rehace `dist/` a partir de `src/` |
 | `npm test` | Pruebas de unidad y del recolector, con un Google simulado |
 | `npm run test:navegador` | La aplicación entera en Chromium |
+| `npm run test:programa` | El programa de escritorio, abierto y contra un buzón de mentira. Antes, `npm ci` en `programa/` |
 | `npm run test:python` | El descargador de correo por IMAP |
 | `npm run lint` y `npm run tipos` | Estilo y tipos |
 | `npm run generar-demo` | Rehace la ciudad inventada |
 | `npm run imagenes` | Rehace las imágenes de la documentación |
+
+Para abrir el programa de escritorio, `npm ci && npm run abrir` en la carpeta `programa/`; `npm run empaquetar` hace el instalador del sistema en el que estés.
 
 `dist/` va en el repositorio para que se pueda usar sin instalar nada. Si tocas `src/`, construye y sube los dos.
 
 ## Reglas del código
 
 - **Nada de datos reales.** Ni correos, ni direcciones de viviendas en venta, ni números de anuncio, ni siquiera en una prueba. Los ejemplos usan Puerto Quimera y números entre 900000000 y 900999999, y hay una prueba que lo vigila. Las calles conocidas solo valen para probar que se entienden sus nombres.
-- **Sin dependencias en ejecución.** Lo que lee tu correo se tiene que poder leer entero.
+- **Sin paquetes de terceros.** Lo que lee tu correo se tiene que poder leer entero. La única pieza de fuera es Electron, en el programa de escritorio.
+- **El buzón no se toca.** El lector de correo no manda ninguna orden que marque, mueva o borre.
 - **El núcleo no sabe dónde corre.** `src/nucleo` no toca el navegador, ni Node, ni Google.
 - **Ningún número sin fuente.** Un umbral o una fórmula nuevos llevan su referencia en [docs/tasacion.md](docs/tasacion.md) o en [docs/fuentes.md](docs/fuentes.md).
 - **No se visitan los portales.** El Radar solo lee lo que ellos han mandado por correo. No se aceptan rastreadores.

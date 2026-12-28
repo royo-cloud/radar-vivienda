@@ -4,6 +4,7 @@
 
 | Si usas… | El histórico está en… | Lo puede ver… |
 | --- | --- | --- |
+| El programa | [Una carpeta de tu usuario](instalacion.md#dónde-están-los-datos), en ese ordenador | Quien use tu usuario |
 | La página | Ese navegador (IndexedDB) | Quien use ese navegador |
 | El recolector | Tu hoja de cálculo de Google | Tú y con quien la compartas |
 | La línea de comandos | La carpeta que elijas | Quien tenga acceso a ella |
@@ -22,6 +23,17 @@ Tus correos, nunca. Solo consultas a estas fuentes, y solo con esto:
 En `radar.html`, cada consulta la inicias tú con un botón, y una política de seguridad impide que el navegador hable con ningún otro sitio, aunque hubiera un fallo en el programa. La página que sirve Google no puede llevar esa política, pero tampoco carga nada de fuera. El recolector consulta por su cuenta al IGN y al INE, y se puede apagar en Ajustes.
 
 Los enlaces a los anuncios y a Google Maps se abren solo si los pulsas.
+
+### El programa
+
+Además de lo anterior, el programa se conecta con dos sitios:
+
+- **Tu servidor de correo**, cifrado, para leer los mensajes de los portales. Abre las carpetas en modo de solo lectura y no sabe enviar, marcar, mover ni borrar. Los mensajes se bajan a tu ordenador, se leen y se tiran: solo queda [lo que se cuenta aquí abajo](#qué-no-se-guarda).
+- **GitHub**, una vez al día, para saber si hay una versión nueva. No le dice nada de ti, pero GitHub ve tu dirección IP, como al abrir cualquier web. Se apaga en la pestaña Datos.
+
+El IGN y el INE los consulta solo si dejas marcada la casilla al conectar el correo.
+
+La contraseña de aplicación se guarda cifrada con lo que ofrece el sistema: DPAPI en Windows y el Llavero en macOS. Protege de quien copie el disco, no de otro programa que ya esté funcionando con tu usuario. No se manda a nadie más que a tu servidor de correo, y nunca si no se puede comprobar quién es.
 
 ## Qué no se guarda
 

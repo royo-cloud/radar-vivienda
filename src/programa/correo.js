@@ -3,8 +3,8 @@ import { Buzon, entreComillas } from './imap.js';
 /**
  * Qué leer del buzón y en qué orden. Primero lo que ha llegado desde la última vez; luego,
  * si aún falta, el histórico hacia atrás, de lo más reciente a lo más antiguo: así se ve
- * algo útil desde el primer minuto. Se puede cortar en cualquier momento: cada tanda se
- * apunta cuando ya está guardada, y la siguiente vez sigue donde estaba.
+ * algo útil desde el primer minuto. Se puede cortar en cualquier momento: las tandas se
+ * apuntan cuando ya están guardadas, y la siguiente vez sigue donde estaba.
  */
 
 const EN_CADA_TANDA = 20;
@@ -43,7 +43,7 @@ export class Lectura {
   #marcas;
   #pasos = [];
   #abierta = null;
-  #actual = null;
+  #sinApuntar = [];
   #hechos = 0;
   total = 0;
 
@@ -104,22 +104,22 @@ export class Lectura {
 
   /** @returns {Promise<{mensajes: string[], hechos: number, total: number}|null>} null cuando no queda nada */
   async siguiente() {
-    this.#actual = this.#pasos.shift() || null;
-    if (!this.#actual) return null;
-    const { nombre, numeros } = this.#actual;
+    const paso = this.#pasos.shift();
+    if (!paso) return null;
+    const { nombre, numeros } = paso;
     if (this.#abierta !== nombre) {
       await this.#buzon.abrir(nombre);
       this.#abierta = nombre;
     }
     const mensajes = await this.#buzon.bajar(numeros);
     this.#hechos += numeros.length;
+    this.#sinApuntar.push(paso);
     return { mensajes, hechos: this.#hechos, total: this.total };
   }
 
-  /** La última tanda ya está guardada. @returns {Record<string, Marca>} las marcas que hay que apuntar */
+  /** Todo lo entregado hasta aquí ya está guardado. @returns {Record<string, Marca>} las marcas que hay que apuntar */
   apuntar() {
-    if (this.#actual) Object.assign(this.#marcas[this.#actual.nombre], this.#actual.alAcabar);
-    this.#actual = null;
+    for (const { nombre, alAcabar } of this.#sinApuntar.splice(0)) Object.assign(this.#marcas[nombre], alAcabar);
     return this.marcas;
   }
 
