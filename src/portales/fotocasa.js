@@ -16,6 +16,7 @@ const RE_RESUMEN = /Resumen de tu búsqueda\n(.+?) (Venta|Alquiler)\b/;
 export const fotocasa = {
   id: 'f',
   nombre: 'Fotocasa',
+  dominio: 'fotocasa.es',
 
   esSuyo: (de) => /@([\w-]+\.)*fotocasa\.es(?![\w.-])/i.test(de),
 

@@ -1,0 +1,95 @@
+name: Programa
+
+# Hace los instaladores de Windows y macOS, cada uno en su sistema, los instala y le pide al
+# programa que se examine. Al publicar una versión, version.yml los recoge de aquí.
+on:
+  push:
+    branches: [main]
+    paths: [programa/**, src/**, test/programa/**, test/apoyo/**, dist/radar.html, .github/workflows/programa.yml]
+  pull_request:
+    paths: [programa/**, src/**, test/programa/**, test/apoyo/**, dist/radar.html, .github/workflows/programa.yml]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: programa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hacer:
+    name: ${{ matrix.nombre }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nombre: Windows, sistema: windows-latest, instalador: Radar-de-vivienda-Windows.exe }
+          - { nombre: Mac, sistema: macos-latest, instalador: Radar-de-vivienda-Mac.dmg }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: programa
+      - name: Abrirlo y conectarlo a un buzón de mentira
+        timeout-minutes: 10
+        run: npm run test:programa
+      - name: Hacer el instalador
+        working-directory: programa
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run empaquetar
+
+      - name: Instalarlo y que se examine
+        if: runner.os == 'Windows'
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath "programa/salida/${{ matrix.instalador }}" -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Radar de vivienda.exe' | Select-Object -First 1
+          Write-Output $exe.FullName
+          $p = Start-Process -Wait -PassThru -FilePath $exe.FullName -ArgumentList "--diagnostico=$PWD\informe"
+          Get-Content -Encoding utf8 informe/diagnostico.json
+          exit $p.ExitCode
+      - name: Instalarlo y que se examine
+        if: runner.os == 'macOS'
+        timeout-minutes: 8
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/radar "programa/salida/${{ matrix.instalador }}"
+          cp -R "/tmp/radar/Radar de vivienda.app" /Applications/
+          hdiutil detach /tmp/radar
+          app="/Applications/Radar de vivienda.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo -archs "$app/Contents/MacOS/Radar de vivienda"
+          "$app/Contents/MacOS/Radar de vivienda" --diagnostico="$PWD/informe" || fallo=1
+          cat informe/diagnostico.json
+          # La mitad para Intel, si la máquina sabe ejecutarla
+          if arch -x86_64 /usr/bin/true 2> /dev/null; then
+            arch -x86_64 "$app/Contents/MacOS/Radar de vivienda" --diagnostico="$PWD/informe/intel" || fallo=1
+            cat informe/intel/diagnostico.json
+          fi
+          exit ${fallo:-0}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: informe-${{ matrix.nombre }}
+          path: informe
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador-${{ matrix.nombre }}
+          path: programa/salida/${{ matrix.instalador }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

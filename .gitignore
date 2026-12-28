@@ -16,3 +16,7 @@ __pycache__/
 
 # Datos abiertos de Madrid, que sí van
 !herramientas/madrid/*.csv
+
+# Lo que se genera al empaquetar el programa
+/programa/contenido/
+/programa/salida/

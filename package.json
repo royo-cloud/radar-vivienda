@@ -40,6 +40,7 @@
     "tipos": "tsc",
     "test": "node --test \"test/unidad/*.test.js\"",
     "test:navegador": "node --test --test-timeout=120000 \"test/navegador/*.test.js\"",
+    "test:programa": "node --test --test-timeout=180000 \"test/programa/*.test.js\"",
     "test:python": "python3 -m unittest discover -s test/python",
     "comprobar": "npm run lint && npm run tipos && npm run construir -- --comprobar && npm test && npm run test:python && npm run test:navegador"
   },

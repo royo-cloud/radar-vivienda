@@ -51,7 +51,7 @@ p { margin: 0.5em 0; max-width: 70ch; }
 a { color: var(--acento); }
 small { font-size: 14px; font-weight: 400; color: var(--sub); }
 code { overflow-wrap: anywhere; }
-ul { padding-left: 1.2em; }
+ul, ol { padding-left: 1.4em; }
 li { margin: 0.35em 0; max-width: 72ch; }
 summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-weight: 500; }
 a:focus-visible, :is(button, input, select, textarea, summary):focus-visible, .soltar:focus-within { outline: 3px solid var(--s1); outline-offset: 2px; }
@@ -88,6 +88,9 @@ nav a[aria-current] { border-color: #fff; font-weight: 700; }
 nav a:focus-visible { outline-color: #fff; outline-offset: -4px; }
 .ficha:focus { outline: none; } /* recibe el foco al abrirse, pero no es un control */
 #aviso-ejemplo { max-width: none; margin: 22px auto 0; padding: 8px 16px; width: fit-content; background: var(--aviso); border-radius: 8px; }
+.recuadro { max-width: none; padding: 8px 16px; background: var(--aviso); border-radius: 8px; }
+.recuadro.suelto { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; width: fit-content; max-width: calc(100% - 24px); margin: 22px auto 0; }
+.recuadro button { min-height: 38px; padding: 4px 12px; font-size: 15px; }
 
 main { padding-block: 24px 64px; }
 main section > h2:first-child { margin-bottom: 4px; }

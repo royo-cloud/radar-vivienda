@@ -91,7 +91,7 @@ export async function importarArchivos(archivos, datos, avisar = () => {}) {
 
   for (const archivo of archivos) await intentar(archivo.nombre, () => leerArchivo(archivo));
   completarZonas(datos); // antes de los correos: así caen en las zonas que traiga el histórico
-  const { filas, ...cuenta } = filasDeMensajes(mensajes, datos.zonas);
+  const { filas, sinZona, ...cuenta } = filasDeMensajes(mensajes, datos.zonas);
   r.dePortales = mensajes.length;
   r.nuevos += unirFilas(datos.eventos, filas);
   return { ...r, ...cuenta };

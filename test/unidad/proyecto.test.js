@@ -9,7 +9,7 @@ import { PORTALES } from '../../src/portales/index.js';
 const archivos = () =>
   execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: RAIZ, encoding: 'utf8' })
     .split('\n')
-    .filter((f) => f && existsSync(join(RAIZ, f)) && !/\.(png|woff2|gif|ico)$/.test(f) && f !== 'package-lock.json');
+    .filter((f) => f && existsSync(join(RAIZ, f)) && !/\.(png|woff2|gif|ico)$|(^|\/)package-lock\.json$/.test(f));
 
 test('dist/ está al día con src/', () => {
   for (const [ruta, contenido] of Object.entries(construir())) {

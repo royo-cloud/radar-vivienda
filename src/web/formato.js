@@ -84,6 +84,15 @@ export function textoDiferencia(v) {
   return `${pct(Math.abs(v.diferencia))} por ${v.diferencia < 0 ? 'debajo' : 'encima'}`;
 }
 
+/** «Baja un 4,1 %, a 355.000 €: Brújula, 3 hab., 80 m². 11 % por debajo de su valor.» */
+export function textoDeCambio({ v, que, antes }) {
+  const piso = `${nombreDeVivienda(v)}, ${rasgosDeVivienda(v).replace(', planta sin indicar', '')}`;
+  if (que === 'retirada') return `Se ha retirado uno que te interesa: ${piso}, a ${eur(v.precio)}.`;
+  const entrada = que === 'baja' ? `Baja un ${pct(1 - v.precio / antes, 1)}, a` : { sale: 'Sale a', aparece: 'En venta por', vuelve: 'Vuelve a salir a' }[que];
+  const diferencia = v.valor && !v.sospechosa && !v.exclusion ? textoDiferencia(v) : '';
+  return `${entrada} ${eur(v.precio)}: ${piso}.${diferencia && ` ${diferencia}${diferencia.includes(' por ') ? ' de su valor' : ''}.`}`;
+}
+
 /** Color de una vivienda en el mapa y en la lista. */
 export function colorDeVivienda(v) {
   const d = v.diferencia;

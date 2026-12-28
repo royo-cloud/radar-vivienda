@@ -26,6 +26,7 @@ const RE_TITULO_DE_AJENOS = /^(?:recomendaciones|(?:otros |más )?(?:anuncios|pi
 export const idealista = {
   id: 'i',
   nombre: 'idealista',
+  dominio: 'idealista.com',
 
   /** El dominio entero: «idealista.com.example.com» no es idealista. */
   esSuyo: (de) => /@([\w-]+\.)*idealista\.com(?![\w.-])/i.test(de),

@@ -67,11 +67,12 @@ export function referenciasDelBarrio(barrio) {
 /** Un dato de las notas del usuario, por vivienda; sin las que no lo tienen. */
 const deLasNotas = (dato) => Object.fromEntries(Object.entries(estado.datos.notas).map(([k, n]) => [k, n && dato(n)]).filter(([, x]) => x));
 
-function analizar() {
-  const { datos, zona, hoy } = estado;
+/** El análisis de una zona, esté o no en pantalla. */
+export function analisisDe(zona) {
+  const { datos, hoy } = estado;
   const filas = deLaZona(datos.eventos, zona, datos.zonas);
   const referencias = referenciasDe(zona);
-  estado.analisis = analizarZona({
+  return analizarZona({
     filas,
     zona,
     hoy,
@@ -87,7 +88,7 @@ function analizar() {
 
 /** Repite todo el cálculo de la zona actual: han cambiado sus avisos, sus calles o un portal. */
 export function recalcular() {
-  analizar();
+  estado.analisis = analisisDe(estado.zona);
   emitir('analisis', estado.analisis);
 }
 
@@ -101,8 +102,7 @@ export function actualizarReferencias() {
 export function elegirZona(id) {
   estado.zona = estado.datos.zonas.find((z) => z.id === id) || estado.datos.zonas[0] || null;
   estado.abierta = null;
-  estado.analisis = null;
-  if (estado.zona) analizar();
+  estado.analisis = estado.zona ? analisisDe(estado.zona) : null;
   emitir('zona', estado.zona);
 }
 

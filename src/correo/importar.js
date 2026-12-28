@@ -17,12 +17,14 @@ export function pareceDePortal(texto) {
 /**
  * @param {string[]} mensajes textos .eml completos
  * @param {import('../nucleo/zonas.js').Zona[]} zonas se amplía con las zonas nuevas que aparezcan
- * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinAnuncios: number, reenviados: number, ilegibles: number}}
+ * @param {import('../nucleo/tipos.js').Aviso[]} [deAntes] los que en la tanda anterior se quedaron sin zona
+ * @returns {{filas: import('../nucleo/tipos.js').Fila[], zonasNuevas: string[], sinZona: import('../nucleo/tipos.js').Aviso[], sinAnuncios: number, reenviados: number, ilegibles: number}}
  */
-export function filasDeMensajes(mensajes, zonas) {
+export function filasDeMensajes(mensajes, zonas, deAntes = []) {
   const filas = [];
   const zonasNuevas = new Set();
-  const pendientes = [];
+  const pendientes = deAntes.slice();
+  const sinZona = [];
   let sinAnuncios = 0;
   let reenviados = 0;
   let ilegibles = 0;
@@ -57,8 +59,9 @@ export function filasDeMensajes(mensajes, zonas) {
   for (const e of pendientes) {
     const zona = asignarZona(e, zonas);
     if (zona) apuntar(e, zona);
+    else sinZona.push(e);
   }
-  return { filas, zonasNuevas: [...zonasNuevas], sinAnuncios, reenviados, ilegibles };
+  return { filas, zonasNuevas: [...zonasNuevas], sinZona, sinAnuncios, reenviados, ilegibles };
 }
 
 /** Lo manda otra persona, pero dentro cita a un portal: al reenviarlo se pierden los datos que se leen. */
